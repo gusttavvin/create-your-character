@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import GameHead from '../games/older/GameHead';
+import Icon from '../components/Icon';
+import PickList from '../components/PickList';
+import TileArt, { THEME_ART } from '../components/TileArt';
+import { useCanMake } from '../lib/auth';
 import { speak } from '../lib/speech';
 import { playBuzz, playClick, playPop, playTada } from '../lib/sounds';
 import { burstConfetti } from '../lib/confetti';
@@ -192,6 +196,7 @@ export default function MysteryWord() {
   const [typing, setTyping] = useState('');
   const [showHint, setShowHint] = useState(false);
   const [shake, setShake] = useState(false);
+  const canMake = useCanMake();
   const [choosing, setChoosing] = useState(false);
   const [focus, setFocus] = useState(false);
   const [ownWord, setOwnWord] = useState('');
@@ -285,22 +290,6 @@ export default function MysteryWord() {
 
   const stage = (
     <div className="mw-stage">
-      <div className="memory-group mw-themes" role="group" aria-label="Theme">
-        {[{ id: 'mix', label: 'Mix it all!', emoji: '🎲' }, ...THEMES].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`pack${t.id === theme ? ' is-on' : ''}`}
-            onClick={() => {
-              playClick();
-              setTheme(t.id);
-              start(randomWord(t.id));
-            }}
-          >
-            {t.emoji} {t.label}
-          </button>
-        ))}
-      </div>
       <div className="mw-grid" style={{ ['--len' as string]: word.length }}>
         {rows.map((row, r) => (
           <div key={r} className={`mw-row${shake && r === tries.length ? ' is-shaking' : ''}`}>
@@ -376,15 +365,20 @@ export default function MysteryWord() {
       <GameHead first="Mystery" second="Word" sub="Find the English word in six tries! Say your guess or write it in the chat.">
         {!choosing && (
           <button type="button" className="btn btn-fun" onClick={() => setFocus(true)} title="Only the game on the screen, big">
-            ▶ Play
+            <Icon name="play" />
+            Play
           </button>
         )}
-        <button type="button" className="btn btn-ghost" onClick={() => (playClick(), setChoosing(!choosing))}>
-          {choosing ? '← Back to the game' : '🔒 Choose a word'}
-        </button>
+        {/* (a student's account: only the words the game comes with, none of their own) */}
+        {canMake && (
+          <button type="button" className="btn btn-ghost" onClick={() => (playClick(), setChoosing(!choosing))}>
+            <Icon name={choosing ? 'back' : 'lock'} />
+            {choosing ? 'Back to the game' : 'Choose a word'}
+          </button>
+        )}
       </GameHead>
 
-      {choosing ? (
+      {choosing && canMake ? (
         <div className="older-edit">
           <p className="wheel-hint">Type a secret word for the class (3 to 8 letters) and a hint. Nobody sees it while you type.</p>
           <div className="older-edit-row">
@@ -414,12 +408,27 @@ export default function MysteryWord() {
                 setChoosing(false);
               }}
             >
-              ▶ Play this word
+              <Icon name="play" />
+              Play this word
             </button>
           </div>
         </div>
       ) : (
-        stage
+        // the themes down the side, each with its picture; the game beside them
+        <div className="memory-layout">
+          <PickList
+            title="Choose a theme"
+            what="theme"
+            items={[{ id: 'mix', label: 'Mix it all!' }, ...THEMES].map((t) => ({ id: t.id, label: t.label, note: `${wordsOf(t.id).length} words`, art: <TileArt name={THEME_ART[t.id] ?? 'own'} /> }))}
+            chosen={theme}
+            onChoose={(id) => {
+              playClick();
+              setTheme(id);
+              start(randomWord(id));
+            }}
+          />
+          <div className="memory-main">{stage}</div>
+        </div>
       )}
     </div>
   );

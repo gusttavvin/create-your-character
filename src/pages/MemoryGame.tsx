@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { MemoryItem } from '../games/memory/decks';
-import { allPacks, centreSavedPictures, type Pack } from '../games/memory/packs';
+import { centreSavedPictures, packsFor, type Pack } from '../games/memory/packs';
+import { useCanMake } from '../lib/auth';
 import PictureCredits from '../games/memory/Credits';
 import ItemPicture from '../games/memory/ItemPicture';
+import PackArt, { MatchArt } from '../games/memory/PackArt';
+import PickList from '../components/PickList';
+import Icon from '../components/Icon';
 import { speak } from '../lib/speech';
 import { playClick, playPop, playTada } from '../lib/sounds';
 import { burstConfetti } from '../lib/confetti';
@@ -93,11 +97,13 @@ function deal(decks: Pack[], deckId: string, pairs: number, mode: Mode): Card[] 
  */
 export default function MemoryGame() {
   // the packs the game ships with, plus anything the teacher wrote in the words page
-  const [decks, setDecks] = useState<Pack[]>(allPacks);
+  // (a student's account: only the ones it ships with, and no words page)
+  const canMake = useCanMake();
+  const [decks, setDecks] = useState<Pack[]>(() => packsFor(canMake));
   const [deckId, setDeckId] = useState(decks[0].id);
   const [pairs, setPairs] = useState(DEFAULT_PAIRS);
   const [mode, setMode] = useState<Mode>('pictures');
-  const [cards, setCards] = useState<Card[]>(() => deal(allPacks(), allPacks()[0].id, DEFAULT_PAIRS, 'pictures'));
+  const [cards, setCards] = useState<Card[]>(() => deal(packsFor(canMake), packsFor(canMake)[0].id, DEFAULT_PAIRS, 'pictures'));
   const [up, setUp] = useState<string[]>([]);
   const [found, setFound] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
@@ -129,16 +135,32 @@ export default function MemoryGame() {
     void centreSavedPictures();
   }, []);
 
+  // who is playing became known (the account loads a moment after the page): their packs, dealt anew
+  const dealtFor = useRef(canMake);
+  useEffect(() => {
+    if (dealtFor.current === canMake) return;
+    dealtFor.current = canMake;
+    const next = packsFor(canMake);
+    window.clearTimeout(timer.current);
+    setDecks(next);
+    setDeckId(next[0].id);
+    setCards(deal(next, next[0].id, pairs, mode));
+    setUp([]);
+    setFound([]);
+    setMoves(0);
+    setBusy(false);
+  }, [canMake, pairs, mode]);
+
   // a pack saved in the words page shows up here without reloading the site
   useEffect(() => {
-    const refresh = () => setDecks(allPacks());
+    const refresh = () => setDecks(packsFor(canMake));
     window.addEventListener('funny-games:packs', refresh);
     window.addEventListener('focus', refresh);
     return () => {
       window.removeEventListener('funny-games:packs', refresh);
       window.removeEventListener('focus', refresh);
     };
-  }, []);
+  }, [canMake]);
 
   useEffect(() => {
     if (!won) return;
@@ -164,6 +186,22 @@ export default function MemoryGame() {
     playClick();
     start();
     setFocus(true);
+  };
+
+  const choose = (d: Pack) => {
+    setDeckId(d.id);
+    start(d.id, Math.min(pairs, d.items.length), mode);
+    setPairs((n) => Math.min(n, d.items.length));
+  };
+
+  // how many pairs: up and down the numbers this pack has cards for
+  const choices = PAIR_CHOICES.filter((n) => n <= deck.items.length);
+  const step = (by: number) => {
+    const next = choices[choices.indexOf(pairs) + by];
+    if (next === undefined) return;
+    playClick();
+    setPairs(next);
+    start(deckId, next, mode);
   };
 
   const flip = (card: Card) => {
@@ -277,7 +315,7 @@ export default function MemoryGame() {
     );
 
   return (
-    <div className="memory">
+    <div className="memory is-split">
       <div className="memory-head">
         <div>
           <h1 className="memory-title">
@@ -288,101 +326,107 @@ export default function MemoryGame() {
           </p>
         </div>
         <div className="memory-head-tools">
-          <Link to="/memory/words" className="btn btn-ghost" onClick={() => playClick()}>
-            ✏️ Words
-          </Link>
+          {canMake && (
+            <Link to="/memory/words" className="btn btn-ghost" onClick={() => playClick()}>
+              <Icon name="pencil" />
+              Words
+            </Link>
+          )}
           <Link to="/" className="btn" onClick={() => playClick()}>
-            🏠 Games
+            <Icon name="home" />
+            Games
           </Link>
         </div>
       </div>
 
-      <div className="memory-bar">
-        <div className="memory-group" role="group" aria-label="Picture pack">
-          {decks.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              className={`pack${d.id === deckId ? ' is-on' : ''}`}
-              onClick={() => {
-                setDeckId(d.id);
-                start(d.id, Math.min(pairs, d.items.length), mode);
-                setPairs((n) => Math.min(n, d.items.length));
-              }}
-            >
-              <span aria-hidden>{d.emoji}</span> {d.label}
-            </button>
-          ))}
-        </div>
+      {/* the packs down the side, one under the other, each with its picture; beside them what
+          to play and the two things to do, over the cards. (The packs were a row of round
+          buttons with an emoji each, the rest in a second row beside them.) */}
+      <div className="memory-layout">
+        <PickList
+          title="Choose a pack"
+          what="pack"
+          items={decks.map((d) => ({ id: d.id, label: d.label, note: `${d.items.length} words`, art: <PackArt pack={d} /> }))}
+          chosen={deckId}
+          onChoose={(id) => {
+            const d = decks.find((x) => x.id === id);
+            if (d) choose(d);
+          }}
+        />
 
-        <div className="memory-group">
-          <div className="memory-pairs">
-            <span className="memory-pairs-label">Pairs</span>
-            <div className="seg seg-small" role="group" aria-label="How many pairs to find">
-              {PAIR_CHOICES.filter((n) => n <= deck.items.length).map((n) => (
+        <div className="memory-main">
+          <section className="memory-panel memory-game" aria-label="Your game">
+            <div className="memory-opt">
+              <span className="memory-opt-label">Pairs</span>
+              <div className="stepper" role="group" aria-label="How many pairs to find">
+                <button type="button" aria-label="Fewer pairs" disabled={choices.indexOf(pairs) <= 0} onClick={() => step(-1)}>
+                  −
+                </button>
+                <b>{pairs}</b>
+                <button type="button" aria-label="More pairs" disabled={choices.indexOf(pairs) >= choices.length - 1} onClick={() => step(1)}>
+                  +
+                </button>
+              </div>
+            </div>
+            <div className="memory-opt">
+              <span className="memory-opt-label">Match</span>
+              <div className="match-list" role="group" aria-label="What to match">
                 <button
-                  key={n}
                   type="button"
-                  className={n === pairs ? 'is-on' : ''}
+                  className={`match-opt${mode === 'pictures' ? ' is-on' : ''}`}
+                  aria-pressed={mode === 'pictures'}
                   onClick={() => {
-                    setPairs(n);
-                    start(deckId, n, mode);
+                    setMode('pictures');
+                    start(deckId, pairs, 'pictures');
                   }}
                 >
-                  {n}
+                  <MatchArt />
+                  Two pictures
                 </button>
-              ))}
+                <button
+                  type="button"
+                  className={`match-opt${mode === 'words' ? ' is-on' : ''}`}
+                  aria-pressed={mode === 'words'}
+                  onClick={() => {
+                    setMode('words');
+                    start(deckId, pairs, 'words');
+                  }}
+                >
+                  <MatchArt words />
+                  Picture &amp; word
+                </button>
+              </div>
             </div>
+            <div className="memory-game-do">
+              <button type="button" className="btn" onClick={() => start()}>
+                <Icon name="shuffle" />
+                New game
+              </button>
+              <button type="button" className="btn btn-primary" onClick={play}>
+                <Icon name="play" />
+                Play
+              </button>
+            </div>
+          </section>
+
+          <div className="memory-score">
+            <span>
+              Pairs found: <b>{found.length}</b> / {cards.length / 2}
+            </span>
+            <span>
+              Tries: <b>{moves}</b>
+            </span>
           </div>
 
-          <div className="seg seg-small" role="group" aria-label="What to match">
-            <button
-              type="button"
-              className={mode === 'pictures' ? 'is-on' : ''}
-              onClick={() => {
-                setMode('pictures');
-                start(deckId, pairs, 'pictures');
-              }}
-            >
-              🖼️ Pictures
-            </button>
-            <button
-              type="button"
-              className={mode === 'words' ? 'is-on' : ''}
-              onClick={() => {
-                setMode('words');
-                start(deckId, pairs, 'words');
-              }}
-            >
-              🔤 Picture &amp; word
-            </button>
-          </div>
+          {won && (
+            <p className="memory-win" role="status">
+              🎉 You found them all in {moves} tries!
+            </p>
+          )}
 
-          <button type="button" className="btn btn-fun" onClick={() => start()}>
-            🔀 New game
-          </button>
-          <button type="button" className="btn btn-primary" onClick={play}>
-            ▶ Play
-          </button>
+          {board}
         </div>
       </div>
-
-      <div className="memory-score">
-        <span>
-          Pairs found: <b>{found.length}</b> / {cards.length / 2}
-        </span>
-        <span>
-          Tries: <b>{moves}</b>
-        </span>
-      </div>
-
-      {won && (
-        <p className="memory-win" role="status">
-          🎉 You found them all in {moves} tries!
-        </p>
-      )}
-
-      {board}
 
       <PictureCredits />
     </div>

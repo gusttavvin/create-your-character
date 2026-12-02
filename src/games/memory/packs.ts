@@ -102,6 +102,11 @@ export function allPacks(): Pack[] {
   return [...DECKS.map((d) => changed.get(d.id) ?? d), ...mine.filter((p) => !isShipped(p.id))];
 }
 
+/** The packs someone may play: a student, only the ones the game comes with, as they came. */
+export function packsFor(canMake: boolean): Pack[] {
+  return canMake ? allPacks() : [...DECKS];
+}
+
 export function packById(id: string): Pack | undefined {
   return allPacks().find((p) => p.id === id);
 }

@@ -2993,3 +2993,89 @@ Guys".
   piloto automático sobrevive pouco (2 de 5), então a dificuldade para uma pessoa não foi medida;
   a Ball Mountain pode estar fácil (o piloto automático ganhou 4 de 4); desempenho do Tile Drop
   (242 azulejos) em celular não medido.
+
+## Conta de aluno só com os jogos padrão (2 de dezembro de 2026)
+
+Gustavo: "a conta de estudante não pode permitir alterar e criar jogos, na conta de estudante
+fica somente os padrões".
+- [x] `useCanMake()` em `lib/auth.tsx`: falso para a conta de aluno (`role === 'student'`).
+      Com ela, o aluno não vê nem usa nada de criar ou alterar, e também não vê o que foi criado
+      naquele computador (tudo isso fica guardado no navegador, não no servidor):
+      - **Memory Game**: sem o botão ✏️ Words; só os pacotes que vêm com o jogo, como vieram
+        (`packsFor`); `/memory/words` volta para `/memory`.
+      - **Quiz Board**: só os quadros do jogo; sem ➕ New board e sem ✏️ Edit.
+      - **Don't Say It!**: sem ✏️ My cards e sem o tema ⭐ My cards.
+      - **Would You Rather?**: sem ✏️ My questions e sem o tema My questions.
+      - **Mystery Word**: sem 🔒 Choose a word (palavra secreta própria).
+      - **Spin the Wheel**: escondida para o aluno (Gustavo: "pode esconder para alunos!"): o
+        cartão não aparece na página inicial e `/wheel` volta para a página inicial. (A primeira
+        versão deixava a roleta com nomes de exemplo fixos, sem a caixa de nomes: virava só uma
+        demonstração.) A lista da turma guardada no computador não aparece para o aluno nem é
+        alterada por ele.
+- Não mudou: professora e visitante (guest) continuam criando e alterando como antes; criar
+  personagem, nomes dos times e a cor do boneco do Wobble Run são do próprio jogo e ficam para
+  todos.
+- Só no `npm run dev`: `?as=student` mostra a página como o aluno vê.
+- Conferido no navegador com `?as=student`: os jogos sem nenhum controle de criar/editar, a
+  página de palavras e a roleta redirecionando, a página inicial sem o cartão da roleta; com a conta de professora: tudo no lugar (My cards, New
+  board, caixa de nomes da roleta); `npm run build`.
+- **Não testado** com uma conta de aluno de verdade (não criei conta no banco): só pelo atalho
+  de desenvolvimento, que troca a mesma resposta de `useCanMake`.
+- Em aberto, para o Gustavo decidir: o visitante (guest) ainda pode criar e alterar (a Clara
+  editava as palavras sem entrar na conta); se o guest também deve ficar só com os padrões, é
+  trocar `role !== 'student'` por `role === 'teacher'` em `useCanMake`.
+
+## Jogo da memória: página refeita, pacotes na lateral com desenho (2 de dezembro de 2026)
+
+Gustavo, com um print da barra: "não tô gostando desse layout, com um do lado do outro e esses
+emojis feios". Depois da primeira tentativa: "meu problema é que um está ao lado do outro e
+continua assim, queria algo melhor! mais elaborado... os emojis estavam feios mas queria uma
+imagem junto, mas bonitinha".
+- [x] **Pacotes na lateral, um embaixo do outro** (`.memory-layout`, `.pack-list`, `.pack-row`):
+      cada um com seu desenho, o nome, quantas palavras tem e um visto no escolhido. A lateral
+      acompanha a rolagem; se não couber na tela, a lista rola por dentro.
+- [x] **Um desenho para cada pacote** (`src/games/memory/PackArt.tsx`), no traço e nas cores do
+      site, como as capas dos jogos: peixe, porquinho, leão, maçã, lápis, ursinho, pizza e paleta
+      de tintas. Pacote criado pela professora: a primeira figura que ela escolheu do computador,
+      ou duas cartas com uma estrela.
+- [x] **"Your game" acima das cartas** (`.memory-game`): Pairs com − número + (eram oito
+      botõezinhos), Match com duas opções que mostram duas cartinhas desenhadas ("Two pictures",
+      "Picture & word"), e New game / Play com um sinalzinho desenhado (`.btn-icon`). Sem emojis.
+- [x] No celular: os pacotes viram uma fila para deslizar (desenho em cima do nome), depois as
+      opções e as cartas.
+- [x] **Achar um pacote digitando** (Gustavo: "também poderia dar para escolher digitando o nome,
+      caso a lista fique muito grande"): um campo em cima da lista (`.pack-find`); a lista mostra
+      só os pacotes com aquilo no nome, sem diferença de maiúsculas e acentos; Enter escolhe o
+      primeiro, Esc ou o × limpa; "No pack with that name." quando não há nenhum. Conferido
+      digitando de verdade: "ANI" deixa os três de animais, "zoo" + Enter escolhe Zoo animals,
+      "xyz" mostra o aviso, Esc traz os oito de volta com o escolhido mantido.
+- Tentativas no caminho:
+  - Primeira: uma escolha por linha (Pack / Pairs / Match), só texto. Os pacotes continuavam em
+    fila e sem imagem: não era o que ele queria.
+  - As opções do jogo ficaram primeiro embaixo da lista, na lateral: num notebook (1366×768) só
+    apareciam três ou quatro pacotes e o Play ficava fora da tela. Foram para cima das cartas.
+  - Troquei um trecho com uma busca por texto que achou primeiro o `{won && (` da tela de "Play"
+    (mais recuado, contém o outro): o arquivo saiu cortado e as cartas sumiram. Restaurei do Git
+    e refiz. **Ao trocar um trecho por script, confira que cada marcador aparece uma vez só.**
+- Conferido: escolher pacote, mais e menos pares (para no mínimo e no máximo do pacote), Match,
+  New game e Play; 1366×768 com os oito pacotes à vista; tamanho de celular; um pacote próprio sem
+  foto e um com foto (dados de teste, apagados depois); `npm run build`.
+- [x] **O mesmo nos outros jogos** (Gustavo: "gostei!... pode aplicar antes e depois publicar"):
+      Quiz Board ("Choose a board", com ＋ New board embaixo da lista para a professora), Don't Say
+      It! e Mystery Word ("Choose a theme"), cada tema com seu desenho (dado, bola, pizza,
+      cachorro, varinha, mochila, balão de fala, livro com estrela; duas cartas com estrela para o
+      que a professora criou). "Who is playing", "The card" e "Time" viraram controles com o nome
+      em cima, no painel acima do jogo. Enquanto uma rodada do Don't Say It! corre, a lista fica
+      apagada, como os botões ficavam.
+- [x] Peças comuns: `components/PickList.tsx` (a lista lateral com a busca, usada pelos quatro
+      jogos), `components/TileArt.tsx` (todos os desenhos, e `THEME_ART` com o desenho de cada
+      tema) e `components/Icon.tsx` (sinais desenhados nos botões: play, embaralhar, casa, lápis,
+      cadeado, voltar, mais, de novo). Os botões do topo desses jogos e o "Games" do `GameHead`
+      (que o Wobble Run também usa) trocaram o emoji pelo sinal desenhado.
+- Conferido nos três: escolher quadro/tema, "Just me" / "With my class", abrir pergunta do quiz,
+  começar rodada do Don't Say It! (lista e modo travados), digitar no Mystery Word (digitar na
+  busca não escreve no jogo), My cards abrindo o editor; como aluno, sem New board, My cards nem
+  Choose a word; tamanho de celular; `npm run build`.
+- Não mexi: os emojis das cartas da memória (são as figuras do jogo); o Would You Rather?, que
+  já escolhe o tema numa grade própria (ainda com emoji); a roleta e as páginas de personagem,
+  que ainda têm "🏠 Games"; os ▶ e ↺ dentro dos jogos (são sinais de texto, não emoji).

@@ -1,6 +1,10 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import GameHead from '../games/older/GameHead';
+import Icon from '../components/Icon';
+import PickList from '../components/PickList';
+import TileArt, { THEME_ART } from '../components/TileArt';
 import { Clock, defaultTeams, isTeams, Teams, teamColor, useCountdown, useStored } from '../games/older/shared';
+import { useCanMake } from '../lib/auth';
 import { playBuzz, playClick, playPop, playShuffle, playTada } from '../lib/sounds';
 
 /**
@@ -195,7 +199,10 @@ type Phase = 'ready' | 'playing' | 'over';
 export default function TabooGame() {
   const [teams, setTeams] = useStored(TEAMS, defaultTeams(2), isTeams);
   const [mine, setMine] = useStored(MINE, '', (v): v is string => typeof v === 'string');
-  const [theme, setTheme] = useStored('funny-games:taboo-theme', 'mix', (v): v is string => typeof v === 'string');
+  // (a student's account: only the cards the game comes with, none to write)
+  const canMake = useCanMake();
+  const [storedTheme, setTheme] = useStored('funny-games:taboo-theme', 'mix', (v): v is string => typeof v === 'string');
+  const theme = !canMake && storedTheme === 'mine' ? 'mix' : storedTheme;
   const [mode, setMode] = useStored<Mode>('funny-games:taboo-mode', 'solo', (v): v is Mode => v === 'solo' || v === 'class');
   const [seconds, setSeconds] = useStored('funny-games:taboo-time', 60, (v): v is number => TIMES.includes(v as number));
   const [editing, setEditing] = useState(false);
@@ -303,215 +310,224 @@ export default function TabooGame() {
         second="Say It!"
         sub={mode === 'solo' ? 'Read the clues and guess the word in English!' : 'Describe the word in English — but never say the forbidden words!'}
       >
-        <button type="button" className="btn btn-ghost" onClick={() => (playClick(), setEditing(!editing))}>
-          {editing ? '▶ Play' : '✏️ My cards'}
-        </button>
+        {canMake && (
+          <button type="button" className="btn btn-ghost" onClick={() => (playClick(), setEditing(!editing))}>
+            <Icon name={editing ? 'play' : 'pencil'} />
+            {editing ? 'Play' : 'My cards'}
+          </button>
+        )}
       </GameHead>
 
-      <div className="memory-bar">
-        <div className="memory-group" role="group" aria-label="Who is playing">
-          <button type="button" className={`pack${mode === 'solo' ? ' is-on' : ''}`} onClick={() => (playClick(), setMode('solo'), setPhase('ready'), timer.reset())} disabled={timer.running}>
-            🙋 Just me
-          </button>
-          <button type="button" className={`pack${mode === 'class' ? ' is-on' : ''}`} onClick={() => (playClick(), setMode('class'), setPhase('ready'), timer.reset())} disabled={timer.running}>
-            👥 With my class
-          </button>
-        </div>
-        <div className="memory-group" role="group" aria-label="Theme">
-          {[{ id: 'mix', label: 'Mix it all!', emoji: '🎲' }, ...THEMES].map((th) => (
-            <button
-              key={th.id}
-              type="button"
-              className={`pack${theme === th.id ? ' is-on' : ''}`}
-              onClick={() => (playClick(), setTheme(th.id), (pile.current = []))}
-              disabled={timer.running}
-            >
-              {th.emoji} {th.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            className={`pack${theme === 'mine' ? ' is-on' : ''}`}
-            onClick={() => {
-              playClick();
-              setTheme('mine');
-              pile.current = [];
-              if (!mineCards.length) setEditing(true);
-            }}
-            disabled={timer.running}
-          >
-            ⭐ My cards ({mineCards.length})
-          </button>
-        </div>
-        {mode === 'class' && (
-        <div className="memory-group" role="group" aria-label="The card on the screen">
-          <button type="button" className={`pack${!faceUp ? ' is-on' : ''}`} onClick={() => (playClick(), setFaceUp(false))}>
-            💻 Online: card hidden
-          </button>
-          <button type="button" className={`pack${faceUp ? ' is-on' : ''}`} onClick={() => (playClick(), setFaceUp(true))}>
-            🏫 In the classroom: card on the screen
-          </button>
-        </div>
-        )}
-        <div className="memory-group" role="group" aria-label="Time for each team">
-          <span className="memory-pairs-label">TIME</span>
-          {TIMES.map((s) => (
-            <button key={s} type="button" className={`pack${s === seconds ? ' is-on' : ''}`} onClick={() => (playClick(), setSeconds(s), timer.reset())} disabled={timer.running}>
-              {s < 60 ? `${s}s` : `${s / 60} min`}
-            </button>
-          ))}
+      {/* the themes down the side, each with its picture; beside them who plays and for how
+          long, over the game. (It was one bar of round buttons side by side, an emoji on each.) */}
+      <div className="memory-layout">
+        <PickList
+          title="Choose a theme"
+          what="theme"
+          disabled={timer.running}
+          items={[
+            { id: 'mix', label: 'Mix it all!', count: ALL.length },
+            ...THEMES.map((th) => ({ id: th.id, label: th.label, count: th.cards.length })),
+            ...(canMake ? [{ id: 'mine', label: 'My cards', count: mineCards.length }] : []),
+          ].map((th) => ({ id: th.id, label: th.label, note: `${th.count} cards`, art: <TileArt name={THEME_ART[th.id] ?? 'own'} /> }))}
+          chosen={theme}
+          onChoose={(id) => {
+            playClick();
+            setTheme(id);
+            pile.current = [];
+            if (id === 'mine' && !mineCards.length) setEditing(true);
+          }}
+        />
+
+        <div className="memory-main">
+          <section className="memory-panel memory-game" aria-label="Your game">
+            <div className="memory-opt">
+              <span className="memory-opt-label">Who is playing</span>
+              <div className="seg seg-small" role="group" aria-label="Who is playing">
+                <button type="button" className={mode === 'solo' ? 'is-on' : ''} onClick={() => (playClick(), setMode('solo'), setPhase('ready'), timer.reset())} disabled={timer.running}>
+                  Just me
+                </button>
+                <button type="button" className={mode === 'class' ? 'is-on' : ''} onClick={() => (playClick(), setMode('class'), setPhase('ready'), timer.reset())} disabled={timer.running}>
+                  With my class
+                </button>
+              </div>
+            </div>
+            {mode === 'class' && (
+              <div className="memory-opt">
+                <span className="memory-opt-label">The card</span>
+                <div className="seg seg-small" role="group" aria-label="The card on the screen">
+                  <button type="button" className={!faceUp ? 'is-on' : ''} onClick={() => (playClick(), setFaceUp(false))} title="Online: the card is hidden on the screen">
+                    Online: hidden
+                  </button>
+                  <button type="button" className={faceUp ? 'is-on' : ''} onClick={() => (playClick(), setFaceUp(true))} title="In the classroom: the card is on the screen">
+                    Classroom: on the screen
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="memory-opt">
+              <span className="memory-opt-label">Time</span>
+              <div className="seg seg-small" role="group" aria-label="Time for each team">
+                {TIMES.map((s) => (
+                  <button key={s} type="button" className={s === seconds ? 'is-on' : ''} onClick={() => (playClick(), setSeconds(s), timer.reset())} disabled={timer.running}>
+                    {s < 60 ? `${s}s` : `${s / 60} min`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {editing && canMake ? (
+            <div className="older-edit">
+              <label className="older-label" htmlFor="taboo-mine">
+                My cards — one per line: the word, a colon, then the forbidden words
+              </label>
+              <textarea
+                id="taboo-mine"
+                className="older-input older-text"
+                rows={14}
+                value={mine}
+                placeholder={'cat: animal, pet, dog, meow\nsummer: hot, season, beach, winter'}
+                onChange={(e) => {
+                  setMine(e.target.value);
+                  pile.current = [];
+                }}
+              />
+              <p className="wheel-hint">Saved on this computer as you type. {mineCards.length} cards.</p>
+            </div>
+          ) : (
+            <>
+              {mode === 'class' && <Teams teams={teams} setTeams={setTeams} turn={turn} />}
+              <div className="taboo-stage" style={{ ['--team' as string]: mode === 'class' ? teamColor(turn) : 'var(--mint)' }}>
+                {phase === 'ready' && mode === 'solo' && (
+                  <div className="taboo-ready">
+                    <p className="taboo-turn">Guess the word!</p>
+                    <p className="taboo-how">Read the clues and type the word. How many can you find before the time runs out?</p>
+                    <button type="button" className="btn btn-fun taboo-go" onClick={begin}>
+                      ▶ Start ({seconds < 60 ? `${seconds} seconds` : `${seconds / 60} min`})
+                    </button>
+                  </div>
+                )}
+                {phase === 'playing' && mode === 'solo' && card && (
+                  <div className="taboo-play">
+                    <Clock left={timer.left} total={seconds} />
+                    <div className="taboo-card">
+                      <p className="taboo-word taboo-blanks" aria-label={`A word of ${card.word.length} letters`}>
+                        {[...card.word].map((ch) => (ch === ' ' ? '\u00a0\u00a0' : '_')).join(' ')}
+                      </p>
+                      <ul className="taboo-banned taboo-clues" aria-label="Clues">
+                        {card.banned.map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    {last && (
+                      <p className={`taboo-last${last.got ? ' is-got' : ''}`}>
+                        {last.got ? '✓' : '✗'} It was: <b>{last.word}</b>
+                      </p>
+                    )}
+                    <form className={`taboo-guess${wrong ? ' is-shaking' : ''}`} onSubmit={tryGuess}>
+                      <input className="older-input" value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="Type the word" autoFocus aria-label="Your guess" />
+                      <button type="submit" className="btn taboo-yes" disabled={!guess.trim()}>
+                        ✓ Check
+                      </button>
+                      <button type="button" className="btn btn-ghost" onClick={skip}>
+                        → Skip
+                      </button>
+                    </form>
+                    <p className="taboo-round">Words found: {roundPoints}</p>
+                  </div>
+                )}
+                {phase === 'over' && mode === 'solo' && (
+                  <div className="taboo-ready">
+                    <p className="taboo-turn">⏰ Time's up!</p>
+                    <p className="taboo-how">
+                      You found <b>{roundPoints}</b> {roundPoints === 1 ? 'word' : 'words'}! {roundPoints >= 8 ? 'Amazing!' : roundPoints >= 4 ? 'Great job!' : 'Good try!'}
+                    </p>
+                    <button type="button" className="btn btn-fun taboo-go" onClick={begin}>
+                      ↺ Play again
+                    </button>
+                  </div>
+                )}
+                {phase === 'ready' && mode === 'class' && (
+                  <div className="taboo-ready">
+                    <p className="taboo-turn">
+                      <b>{teams[turn]?.name}</b>, it's your turn!
+                    </p>
+                    <p className="taboo-how">
+                      {faceUp
+                        ? 'One player sits with their back to the screen. The team describes the word — without the forbidden words.'
+                        : 'Choose who describes. Send them the word in a private chat message (📋 Copy for the chat). Their team guesses out loud or in the chat!'}
+                    </p>
+                    <button type="button" className="btn btn-fun taboo-go" onClick={begin}>
+                      ▶ Start ({seconds < 60 ? `${seconds} seconds` : `${seconds / 60} min`})
+                    </button>
+                  </div>
+                )}
+                {phase === 'playing' && mode === 'class' && card && (
+                  <div className="taboo-play">
+                    <Clock left={timer.left} total={seconds} />
+                    {faceUp ? (
+                      <div className="taboo-card">
+                        <p className="taboo-word">{card.word}</p>
+                        <ul className="taboo-banned" aria-label="Forbidden words">
+                          {card.banned.map((w) => (
+                            <li key={w}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <div className="taboo-card is-hidden">
+                        <p className="taboo-word">🤫 Secret word</p>
+                        <div className="taboo-secret">
+                          <button type="button" className="btn btn-fun" onClick={copy}>
+                            📋 Copy for the chat
+                          </button>
+                          <p className="taboo-hint">{copied ? 'Copied! Paste it in a private message to the player who describes.' : 'Only the player who describes may see it.'}</p>
+                        </div>
+                      </div>
+                    )}
+                    {last && (
+                      <p className={`taboo-last${last.got ? ' is-got' : ''}`}>
+                        {last.got ? '✓' : '✗'} It was: <b>{last.word}</b>
+                      </p>
+                    )}
+                    <div className="taboo-buttons">
+                      <button type="button" className="btn taboo-yes" onClick={got}>
+                        ✓ Got it! +1
+                      </button>
+                      <button type="button" className="btn taboo-no" onClick={taboo}>
+                        ✗ Said it!
+                      </button>
+                      <button type="button" className="btn btn-ghost" onClick={skip}>
+                        → Skip
+                      </button>
+                    </div>
+                    <p className="taboo-round">This turn: {roundPoints}</p>
+                  </div>
+                )}
+                {phase === 'over' && mode === 'class' && (
+                  <div className="taboo-ready">
+                    <p className="taboo-turn">⏰ Time's up!</p>
+                    <p className="taboo-how">
+                      <b>{teams[turn]?.name}</b> got <b>{roundPoints}</b> {roundPoints === 1 ? 'word' : 'words'}.
+                      {card && (
+                        <>
+                          {' '}
+                          The last word was <b>{card.word}</b>.
+                        </>
+                      )}
+                    </p>
+                    <button type="button" className="btn btn-fun taboo-go" onClick={nextTeam}>
+                      ▶ Next: {teams[(turn + 1) % teams.length]?.name}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
-
-      {editing ? (
-        <div className="older-edit">
-          <label className="older-label" htmlFor="taboo-mine">
-            My cards — one per line: the word, a colon, then the forbidden words
-          </label>
-          <textarea
-            id="taboo-mine"
-            className="older-input older-text"
-            rows={14}
-            value={mine}
-            placeholder={'cat: animal, pet, dog, meow\nsummer: hot, season, beach, winter'}
-            onChange={(e) => {
-              setMine(e.target.value);
-              pile.current = [];
-            }}
-          />
-          <p className="wheel-hint">Saved on this computer as you type. {mineCards.length} cards.</p>
-        </div>
-      ) : (
-        <>
-          {mode === 'class' && <Teams teams={teams} setTeams={setTeams} turn={turn} />}
-          <div className="taboo-stage" style={{ ['--team' as string]: mode === 'class' ? teamColor(turn) : 'var(--mint)' }}>
-            {phase === 'ready' && mode === 'solo' && (
-              <div className="taboo-ready">
-                <p className="taboo-turn">Guess the word!</p>
-                <p className="taboo-how">Read the clues and type the word. How many can you find before the time runs out?</p>
-                <button type="button" className="btn btn-fun taboo-go" onClick={begin}>
-                  ▶ Start ({seconds < 60 ? `${seconds} seconds` : `${seconds / 60} min`})
-                </button>
-              </div>
-            )}
-            {phase === 'playing' && mode === 'solo' && card && (
-              <div className="taboo-play">
-                <Clock left={timer.left} total={seconds} />
-                <div className="taboo-card">
-                  <p className="taboo-word taboo-blanks" aria-label={`A word of ${card.word.length} letters`}>
-                    {[...card.word].map((ch) => (ch === ' ' ? '\u00a0\u00a0' : '_')).join(' ')}
-                  </p>
-                  <ul className="taboo-banned taboo-clues" aria-label="Clues">
-                    {card.banned.map((w) => (
-                      <li key={w}>{w}</li>
-                    ))}
-                  </ul>
-                </div>
-                {last && (
-                  <p className={`taboo-last${last.got ? ' is-got' : ''}`}>
-                    {last.got ? '✓' : '✗'} It was: <b>{last.word}</b>
-                  </p>
-                )}
-                <form className={`taboo-guess${wrong ? ' is-shaking' : ''}`} onSubmit={tryGuess}>
-                  <input className="older-input" value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="Type the word" autoFocus aria-label="Your guess" />
-                  <button type="submit" className="btn taboo-yes" disabled={!guess.trim()}>
-                    ✓ Check
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={skip}>
-                    → Skip
-                  </button>
-                </form>
-                <p className="taboo-round">Words found: {roundPoints}</p>
-              </div>
-            )}
-            {phase === 'over' && mode === 'solo' && (
-              <div className="taboo-ready">
-                <p className="taboo-turn">⏰ Time's up!</p>
-                <p className="taboo-how">
-                  You found <b>{roundPoints}</b> {roundPoints === 1 ? 'word' : 'words'}! {roundPoints >= 8 ? 'Amazing!' : roundPoints >= 4 ? 'Great job!' : 'Good try!'}
-                </p>
-                <button type="button" className="btn btn-fun taboo-go" onClick={begin}>
-                  ↺ Play again
-                </button>
-              </div>
-            )}
-            {phase === 'ready' && mode === 'class' && (
-              <div className="taboo-ready">
-                <p className="taboo-turn">
-                  <b>{teams[turn]?.name}</b>, it's your turn!
-                </p>
-                <p className="taboo-how">
-                  {faceUp
-                    ? 'One player sits with their back to the screen. The team describes the word — without the forbidden words.'
-                    : 'Choose who describes. Send them the word in a private chat message (📋 Copy for the chat). Their team guesses out loud or in the chat!'}
-                </p>
-                <button type="button" className="btn btn-fun taboo-go" onClick={begin}>
-                  ▶ Start ({seconds < 60 ? `${seconds} seconds` : `${seconds / 60} min`})
-                </button>
-              </div>
-            )}
-            {phase === 'playing' && mode === 'class' && card && (
-              <div className="taboo-play">
-                <Clock left={timer.left} total={seconds} />
-                {faceUp ? (
-                  <div className="taboo-card">
-                    <p className="taboo-word">{card.word}</p>
-                    <ul className="taboo-banned" aria-label="Forbidden words">
-                      {card.banned.map((w) => (
-                        <li key={w}>{w}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
-                  <div className="taboo-card is-hidden">
-                    <p className="taboo-word">🤫 Secret word</p>
-                    <div className="taboo-secret">
-                      <button type="button" className="btn btn-fun" onClick={copy}>
-                        📋 Copy for the chat
-                      </button>
-                      <p className="taboo-hint">{copied ? 'Copied! Paste it in a private message to the player who describes.' : 'Only the player who describes may see it.'}</p>
-                    </div>
-                  </div>
-                )}
-                {last && (
-                  <p className={`taboo-last${last.got ? ' is-got' : ''}`}>
-                    {last.got ? '✓' : '✗'} It was: <b>{last.word}</b>
-                  </p>
-                )}
-                <div className="taboo-buttons">
-                  <button type="button" className="btn taboo-yes" onClick={got}>
-                    ✓ Got it! +1
-                  </button>
-                  <button type="button" className="btn taboo-no" onClick={taboo}>
-                    ✗ Said it!
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={skip}>
-                    → Skip
-                  </button>
-                </div>
-                <p className="taboo-round">This turn: {roundPoints}</p>
-              </div>
-            )}
-            {phase === 'over' && mode === 'class' && (
-              <div className="taboo-ready">
-                <p className="taboo-turn">⏰ Time's up!</p>
-                <p className="taboo-how">
-                  <b>{teams[turn]?.name}</b> got <b>{roundPoints}</b> {roundPoints === 1 ? 'word' : 'words'}.
-                  {card && (
-                    <>
-                      {' '}
-                      The last word was <b>{card.word}</b>.
-                    </>
-                  )}
-                </p>
-                <button type="button" className="btn btn-fun taboo-go" onClick={nextTeam}>
-                  ▶ Next: {teams[(turn + 1) % teams.length]?.name}
-                </button>
-              </div>
-            )}
-          </div>
-        </>
-      )}
     </div>
   );
 }

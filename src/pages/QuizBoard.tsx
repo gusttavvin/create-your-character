@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import GameHead from '../games/older/GameHead';
+import Icon from '../components/Icon';
+import PickList from '../components/PickList';
+import TileArt, { THEME_ART } from '../components/TileArt';
 import { defaultTeams, isTeams, Teams, teamColor, useStored } from '../games/older/shared';
 import { BUILT_IN, isRight, shownAnswer, type Board, type Cell } from '../games/older/quizBoards';
+import { useCanMake } from '../lib/auth';
 import { speak } from '../lib/speech';
 import { playBuzz, playClick, playPop, playTada } from '../lib/sounds';
 import { burstConfetti } from '../lib/confetti';
@@ -33,10 +37,12 @@ export default function QuizBoard() {
   const [mine, setMine] = useStored<Board[]>(MINE, [], isBoards);
   const [teams, setTeams] = useStored(TEAMS, defaultTeams(2), isTeams);
   const [mode, setMode] = useStored<Mode>('funny-games:quiz-mode', 'solo', (v): v is Mode => v === 'solo' || v === 'class');
-  const boards = [...BUILT_IN, ...mine];
+  // (a student's account: only the boards the game comes with, none to make or change)
+  const canMake = useCanMake();
+  const boards = canMake ? [...BUILT_IN, ...mine] : BUILT_IN;
   const [boardId, setBoardId] = useState(BUILT_IN[0].id);
   const board = boards.find((b) => b.id === boardId) ?? boards[0];
-  const isMine = mine.some((b) => b.id === board.id);
+  const isMine = canMake && mine.some((b) => b.id === board.id);
   const [editing, setEditing] = useState(false);
   /** Questions already asked on this board, as "category-row". */
   const [used, setUsed] = useState<string[]>([]);
@@ -125,111 +131,132 @@ export default function QuizBoard() {
       >
         {isMine && (
           <button type="button" className="btn btn-ghost" onClick={() => (playClick(), setEditing(!editing))}>
-            {editing ? '▶ Play' : '✏️ Edit'}
+            <Icon name={editing ? 'play' : 'pencil'} />
+            {editing ? 'Play' : 'Edit'}
           </button>
         )}
       </GameHead>
 
-      <div className="memory-bar">
-        <div className="memory-group" role="group" aria-label="Who is playing">
-          <button type="button" className={`pack${mode === 'solo' ? ' is-on' : ''}`} onClick={() => (playClick(), setMode('solo'))}>
-            🙋 Just me
-          </button>
-          <button type="button" className={`pack${mode === 'class' ? ' is-on' : ''}`} onClick={() => (playClick(), setMode('class'))}>
-            👥 With my class
-          </button>
-        </div>
-        <div className="memory-group" role="group" aria-label="Board">
-          {boards.map((b) => (
-            <button key={b.id} type="button" className={`pack${b.id === board.id ? ' is-on' : ''}`} onClick={() => choose(b.id)}>
-              {b.emoji ?? '⭐'} {b.title || 'Untitled'}
+      {/* the boards down the side, each with its picture; beside them who plays, over the board.
+          (It was one bar of round buttons side by side, an emoji on each.) */}
+      <div className="memory-layout">
+        <PickList
+          title="Choose a board"
+          what="board"
+          items={boards.map((b) => ({
+            id: b.id,
+            label: b.title || 'Untitled',
+            note: `${b.cells.flat().filter((cell) => cell.q.trim()).length} questions`,
+            art: <TileArt name={THEME_ART[b.id] ?? 'own'} />,
+          }))}
+          chosen={board.id}
+          onChoose={choose}
+        >
+          {canMake && (
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => {
+                playClick();
+                const b: Board = {
+                  id: `b-${Date.now().toString(36)}`,
+                  title: 'My board',
+                  categories: ['Category 1', 'Category 2', 'Category 3', 'Category 4'],
+                  cells: Array.from({ length: 4 }, () => Array.from({ length: 3 }, blankCell)),
+                };
+                setMine([...mine, b]);
+                setBoardId(b.id);
+                setUsed([]);
+                setEditing(true);
+              }}
+            >
+              <Icon name="plus" />
+              New board
             </button>
-          ))}
-          <button
-            type="button"
-            className="pack"
-            onClick={() => {
-              playClick();
-              const b: Board = {
-                id: `b-${Date.now().toString(36)}`,
-                title: 'My board',
-                categories: ['Category 1', 'Category 2', 'Category 3', 'Category 4'],
-                cells: Array.from({ length: 4 }, () => Array.from({ length: 3 }, blankCell)),
-              };
-              setMine([...mine, b]);
-              setBoardId(b.id);
-              setUsed([]);
-              setEditing(true);
-            }}
-          >
-            ➕ New board
-          </button>
-        </div>
-        {!editing && (
-          <div className="memory-group">
-            <button type="button" className="pack" onClick={() => (playClick(), setUsed([]), setScore(0))}>
-              ↺ Play this board again
-            </button>
-          </div>
-        )}
-      </div>
+          )}
+        </PickList>
 
-      {!editing &&
-        (mode === 'class' ? (
-          <Teams teams={teams} setTeams={setTeams} step={100} />
-        ) : (
-          <p className="quiz-score">
-            Your points: <b>{score}</b>
-          </p>
-        ))}
-
-      {editing && isMine ? (
-        <BoardEditor
-          board={board}
-          onChange={update}
-          onDelete={() => {
-            if (!window.confirm(`Delete the board "${board.title}"? This cannot be undone.`)) return;
-            setMine(mine.filter((b) => b.id !== board.id));
-            setBoardId(BUILT_IN[0].id);
-            setEditing(false);
-          }}
-        />
-      ) : (
-        <div className="quiz-board" style={{ ['--cols' as string]: board.categories.length }}>
-          {board.categories.map((name, c) => (
-            <div key={`h${c}`} className="quiz-cat" style={{ gridColumn: c + 1, gridRow: 1 }}>
-              {name}
-            </div>
-          ))}
-          {board.cells.map((col, c) =>
-            Array.from({ length: rows }, (_, r) => {
-              const cell = col[r];
-              const isUsed = used.includes(`${c}-${r}`);
-              const empty = !cell?.q.trim();
-              return (
-                <button
-                  key={`${c}-${r}`}
-                  type="button"
-                  className={`quiz-cell${isUsed ? ' is-used' : ''}${empty ? ' is-empty' : ''}`}
-                  style={{ gridColumn: c + 1, gridRow: r + 2 }}
-                  onClick={() => ask(c, r)}
-                  disabled={isUsed || empty}
-                >
-                  {isUsed || empty ? '' : points(r)}
+        <div className="memory-main">
+          <section className="memory-panel memory-game" aria-label="Your game">
+            <div className="memory-opt">
+              <span className="memory-opt-label">Who is playing</span>
+              <div className="seg seg-small" role="group" aria-label="Who is playing">
+                <button type="button" className={mode === 'solo' ? 'is-on' : ''} onClick={() => (playClick(), setMode('solo'))}>
+                  Just me
                 </button>
-              );
-            }),
+                <button type="button" className={mode === 'class' ? 'is-on' : ''} onClick={() => (playClick(), setMode('class'))}>
+                  With my class
+                </button>
+              </div>
+            </div>
+            {!editing && (
+              <div className="memory-game-do">
+                <button type="button" className="btn" onClick={() => (playClick(), setUsed([]), setScore(0))}>
+                  <Icon name="again" />
+                  Play this board again
+                </button>
+              </div>
+            )}
+          </section>
+
+          {!editing &&
+            (mode === 'class' ? (
+              <Teams teams={teams} setTeams={setTeams} step={100} />
+            ) : (
+              <p className="quiz-score">
+                Your points: <b>{score}</b>
+              </p>
+            ))}
+
+          {editing && isMine ? (
+            <BoardEditor
+              board={board}
+              onChange={update}
+              onDelete={() => {
+                if (!window.confirm(`Delete the board "${board.title}"? This cannot be undone.`)) return;
+                setMine(mine.filter((b) => b.id !== board.id));
+                setBoardId(BUILT_IN[0].id);
+                setEditing(false);
+              }}
+            />
+          ) : (
+            <div className="quiz-board" style={{ ['--cols' as string]: board.categories.length }}>
+              {board.categories.map((name, c) => (
+                <div key={`h${c}`} className="quiz-cat" style={{ gridColumn: c + 1, gridRow: 1 }}>
+                  {name}
+                </div>
+              ))}
+              {board.cells.map((col, c) =>
+                Array.from({ length: rows }, (_, r) => {
+                  const cell = col[r];
+                  const isUsed = used.includes(`${c}-${r}`);
+                  const empty = !cell?.q.trim();
+                  return (
+                    <button
+                      key={`${c}-${r}`}
+                      type="button"
+                      className={`quiz-cell${isUsed ? ' is-used' : ''}${empty ? ' is-empty' : ''}`}
+                      style={{ gridColumn: c + 1, gridRow: r + 2 }}
+                      onClick={() => ask(c, r)}
+                      disabled={isUsed || empty}
+                    >
+                      {isUsed || empty ? '' : points(r)}
+                    </button>
+                  );
+                }),
+              )}
+            </div>
+          )}
+
+          {done && !editing && (
+            <p className="older-done">
+              {mode === 'solo'
+                ? `🎉 You finished the board with ${score} of ${most} points! ${score >= most * 0.7 ? 'Amazing!' : score >= most * 0.4 ? 'Great job!' : 'Good try — play again!'}`
+                : '🎉 Every question has been asked! The winner is the team with the most points.'}
+            </p>
           )}
         </div>
-      )}
-
-      {done && !editing && (
-        <p className="older-done">
-          {mode === 'solo'
-            ? `🎉 You finished the board with ${score} of ${most} points! ${score >= most * 0.7 ? 'Amazing!' : score >= most * 0.4 ? 'Great job!' : 'Good try — play again!'}`
-            : '🎉 Every question has been asked! The winner is the team with the most points.'}
-        </p>
-      )}
+      </div>
 
       {open && (
         <div className="quiz-open" role="dialog" aria-label="Question">

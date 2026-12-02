@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import GameHead from '../games/older/GameHead';
 import { Clock, useCountdown, useStored } from '../games/older/shared';
 import { resultOf, THEMES, TRAITS, type Question, type Trait } from '../games/older/wyrQuestions';
+import { useCanMake } from '../lib/auth';
 import { speak } from '../lib/speech';
 import { playClick, playPop, playShuffle, playTada } from '../lib/sounds';
 import { burstConfetti } from '../lib/confetti';
@@ -55,7 +56,9 @@ export default function WouldYouRather() {
   const [mode, setMode] = useStored<Mode>('funny-games:wyr-mode', 'solo', (v): v is Mode => v === 'solo' || v === 'class');
   const [seconds, setSeconds] = useStored('funny-games:wyr-time', 30, (v): v is number => TIMES.includes(v as number));
   const [editing, setEditing] = useState(false);
-  const mineList = useMemo(() => parse(mine), [mine]);
+  // (a student's account: only the questions the game comes with, none to write)
+  const canMake = useCanMake();
+  const mineList = useMemo(() => (canMake ? parse(mine) : []), [mine, canMake]);
 
   const [phase, setPhase] = useState<Phase>('pick');
   const [themeId, setThemeId] = useState('');
@@ -137,17 +140,19 @@ export default function WouldYouRather() {
           )
         }
       >
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => {
-            playClick();
-            setEditing(!editing);
-            setPhase('pick');
-          }}
-        >
-          {editing ? '▶ Play' : '✏️ My questions'}
-        </button>
+        {canMake && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              playClick();
+              setEditing(!editing);
+              setPhase('pick');
+            }}
+          >
+            {editing ? '▶ Play' : '✏️ My questions'}
+          </button>
+        )}
       </GameHead>
 
       <div className="memory-bar">
@@ -171,7 +176,7 @@ export default function WouldYouRather() {
         )}
       </div>
 
-      {editing ? (
+      {editing && canMake ? (
         <div className="older-edit">
           <label className="older-label" htmlFor="wyr-mine">
             My questions — one per line: the two choices with a | between them

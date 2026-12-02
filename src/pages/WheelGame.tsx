@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import { useCanMake } from '../lib/auth';
 import { speak } from '../lib/speech';
 import { playClick, playShuffle, playTada } from '../lib/sounds';
 import { burstConfetti } from '../lib/confetti';
@@ -78,6 +79,10 @@ function ease(t: number) {
  * to read it.
  */
 export default function WheelGame() {
+  // (not with a student's account: the wheel is the teacher's, to put her class on; its card is
+  // not on their home page, and here they are sent back there. The list kept on this computer is
+  // never shown to them nor changed by them.)
+  const canMake = useCanMake();
   const [names, setNames] = useState<string[]>(readNames);
   const [text, setText] = useState(() => readNames().join('\n'));
   const [angle, setAngle] = useState(0);
@@ -200,12 +205,13 @@ export default function WheelGame() {
   };
 
   useEffect(() => {
+    if (!canMake) return;
     try {
       localStorage.setItem(STORE, JSON.stringify(names));
     } catch {
       /* not being able to remember the list is not worth interrupting the lesson */
     }
-  }, [names]);
+  }, [names, canMake]);
 
   const applyText = (value: string) => {
     setText(value);
@@ -369,6 +375,8 @@ export default function WheelGame() {
     </div>
   );
 
+  if (!canMake) return <Navigate to="/" replace />;
+
   return (
     <div className="wheel-page">
       <div className="memory-head">
@@ -401,14 +409,7 @@ export default function WheelGame() {
           <label className="wheel-label" htmlFor="wheel-names">
             Names — one per line
           </label>
-          <textarea
-            id="wheel-names"
-            className="wheel-names"
-            value={text}
-            onChange={(e) => applyText(e.target.value)}
-            rows={12}
-            spellCheck={false}
-          />
+          <textarea id="wheel-names" className="wheel-names" value={text} onChange={(e) => applyText(e.target.value)} rows={12} spellCheck={false} />
           <label className="wheel-check">
             <input type="checkbox" checked={removeWinner} onChange={(e) => setRemoveWinner(e.target.checked)} />
             Take the name off the wheel after it wins

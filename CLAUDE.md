@@ -48,6 +48,12 @@ npm run build    # confere os tipos e gera o site
 - `src/games.ts` — lista de jogos da página inicial.
 - `src/pages/` — páginas: montar personagem, galeria, professora, jogo da memória
   (`MemoryGame`, palavras em `MemoryWords` e `src/games/memory/`) e roleta (`WheelGame`).
+- Escolher pacote, tema ou quadro (memória, Quiz Board, Don't Say It!, Mystery Word): a lista
+  lateral com busca é `components/PickList.tsx`; os desenhos de cada item ficam em
+  `components/TileArt.tsx` e os sinais dos botões em `components/Icon.tsx` (desenhados no traço
+  do site: nada de emoji em botão ou lista). O layout é `.memory-layout` no `global.css`.
+- Conta de aluno só joga o que vem com o site: `useCanMake()` em `lib/auth.tsx` esconde tudo de
+  criar/alterar (e a roleta). No `npm run dev`, `?as=student` mostra a página como o aluno vê.
 - **Wobble Run** (`/wobble-run`, `pages/WobbleRun.tsx`): corrida de obstáculos em 3D,
   eliminatória, contra robôs. O mundo e as regras estão em `src/games/wobble/sim.ts` (física
   própria, sem biblioteca), os mapas em `levels.ts` (oito, um sorteado por rodada: `POOLS`), os robôs em

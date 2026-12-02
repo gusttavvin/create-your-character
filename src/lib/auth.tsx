@@ -216,3 +216,15 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }
+
+/**
+ * May this person make and change the games' own content (word packs, quiz boards, cards,
+ * questions, a secret word, the wheel's names)? Not with a student's account: a student plays
+ * what the site comes with, and nothing made on that computer is shown to them.
+ */
+export function useCanMake() {
+  const { role } = useAuth();
+  // (while working on it, with no account to hand: ?as=student shows a page as a student sees it)
+  if (import.meta.env.DEV && new URLSearchParams(location.search).get('as') === 'student') return false;
+  return role !== 'student';
+}

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import Icon from '../../components/Icon';
 import { playClick } from '../../lib/sounds';
 
 /** The head of a game page, like the other games': its title in two colours, a line, and Games. */
@@ -15,7 +16,8 @@ export default function GameHead({ first, second, sub, children }: { first: stri
       <div className="memory-head-tools">
         {children}
         <Link to="/" className="btn" onClick={() => playClick()}>
-          🏠 Games
+          <Icon name="home" />
+          Games
         </Link>
       </div>
     </div>

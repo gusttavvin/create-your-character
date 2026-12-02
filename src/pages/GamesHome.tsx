@@ -5,7 +5,7 @@ import { CHARACTERS, KINDS } from '../characters/registry';
 import Character2D from '../components/Character2D';
 import GameArt from '../components/GameArt';
 import Logo from '../components/Logo';
-import { useAuth } from '../lib/auth';
+import { useAuth, useCanMake } from '../lib/auth';
 import { playClick } from '../lib/sounds';
 import WelcomePage, { wasWelcomed } from './WelcomePage';
 
@@ -53,9 +53,12 @@ export default function GamesHome() {
   const { role, displayName, hasBackend, ready } = useAuth();
   // the first time, the door: log in, create an account or play as a guest
   const [welcomed, setWelcomed] = useState(wasWelcomed);
+  const canMake = useCanMake();
   if (hasBackend && ready && role === 'guest' && !welcomed) return <WelcomePage onDone={() => setWelcomed(true)} />;
-  const younger = GAMES.filter((g) => !g.older);
-  const older = GAMES.filter((g) => g.older);
+  // (the wheel is the teacher's, to put her class on: a student's account does not see it)
+  const games = canMake ? GAMES : GAMES.filter((g) => g.id !== 'wheel');
+  const younger = games.filter((g) => !g.older);
+  const older = games.filter((g) => g.older);
   return (
     <div className="home">
       <section className="hero">

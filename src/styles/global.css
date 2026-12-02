@@ -5112,3 +5112,429 @@ button.wyr-side:focus-visible {
     font-size: 0.75rem;
   }
 }
+
+/* ------------------------------------------------- the memory game's page */
+
+/*
+ * The packs down the left, one under the other, each with its drawn picture; on the right a
+ * panel with what to play (how many pairs, what is matched) and the two things to do, and the
+ * cards under it. (It was one white bar across the page: a row of round buttons with an emoji
+ * each, and everything else in a second row beside them. What to play was first under the
+ * packs: on a laptop only three or four packs then showed.)
+ */
+.memory.is-split {
+  max-width: 1180px;
+}
+
+.memory-layout {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.memory-side {
+  display: flex;
+  flex-direction: column;
+  /* (never taller than the screen: the list slides inside it then) */
+  max-height: calc(100vh - 168px);
+  /* (it stays in view while the cards scroll, under the site's bar) */
+  position: sticky;
+  top: 78px;
+}
+
+.memory-main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.memory-panel {
+  padding: 12px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble-soft);
+  box-shadow: var(--shadow);
+}
+
+.memory-panel-title {
+  margin: 0 0 8px 4px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+
+/* the packs */
+.pack-list {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent;
+  /* (room for the chosen one's shadow and for the bar, when there is one) */
+  padding: 2px 4px 5px 2px;
+}
+
+.pack-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px 5px 5px;
+  background: transparent;
+  border: 3px solid transparent;
+  border-radius: 18px;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pack-row:hover {
+  background: var(--sky-soft);
+}
+
+.pack-row.is-on {
+  background: var(--sky-soft);
+  border-color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.pack-art {
+  display: block;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 15px;
+}
+
+.pack-art svg,
+.pack-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pack-art img {
+  object-fit: cover;
+}
+
+.pack-row-text {
+  display: grid;
+  line-height: 1.15;
+}
+
+/* (a long name goes on to a second line: "Superpowers & fantasy" was cut to "Superpowers …") */
+.pack-row-text b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 800;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pack-row-text small {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* a tick on the pack being played */
+.pack-row-check {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  visibility: hidden;
+}
+
+.pack-row-check circle {
+  fill: var(--mint);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+
+.pack-row.is-on .pack-row-check {
+  visibility: visible;
+}
+
+/* what to play: each choice with its name over it, and the two buttons at the end */
+.memory-game {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 22px;
+  padding: 10px 14px 12px;
+}
+
+.memory-opt {
+  display: grid;
+  gap: 4px;
+}
+
+.memory-game-do {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.memory-game-do .btn {
+  white-space: nowrap;
+}
+
+.memory-opt-label {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* how many pairs: less, the number, more */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+}
+
+.stepper button {
+  width: 38px;
+  height: 34px;
+  padding: 0;
+  background: var(--sky-soft);
+  border: 0;
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.stepper button:hover:not(:disabled) {
+  background: var(--sky);
+}
+
+.stepper button:disabled {
+  color: color-mix(in srgb, var(--ink) 25%, transparent);
+  cursor: default;
+}
+
+.stepper b {
+  min-width: 46px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  text-align: center;
+}
+
+/* what is matched: two choices, each with its two little cards before its name */
+.match-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.match-opt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px 2px 5px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  background: #fff;
+  border: 3px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  border-radius: 16px;
+  font: inherit;
+  font-weight: 800;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.match-opt:hover {
+  border-color: var(--ink);
+}
+
+.match-opt.is-on {
+  background: var(--sky-soft);
+  border-color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--ink);
+}
+
+.match-art {
+  flex: none;
+  width: 44px;
+  height: 32px;
+}
+
+/* a little drawn sign on a button, in the button's own colour (in place of an emoji) */
+.btn-icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 6px;
+  vertical-align: -0.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.btn-icon.is-solid {
+  fill: currentColor;
+}
+
+/* a narrow screen: the packs in a row to slide along, each a little tile (its picture over its
+   name); what to play under them; then the cards */
+@media (max-width: 760px) {
+  .memory-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .memory-side {
+    position: static;
+    max-height: none;
+  }
+
+  .memory-game-do {
+    flex: 1 1 100%;
+  }
+
+  .memory-game-do .btn {
+    flex: 1;
+  }
+
+  .pack-list {
+    display: flex;
+    gap: 6px;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 8px;
+    scroll-snap-type: x proximity;
+  }
+
+  .pack-row {
+    flex: none;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    width: 96px;
+    padding: 6px 4px;
+    gap: 4px;
+    text-align: center;
+    scroll-snap-align: start;
+  }
+
+  .pack-art {
+    width: 56px;
+    height: 56px;
+  }
+
+  .pack-row-text b {
+    white-space: normal;
+    font-size: 0.85rem;
+  }
+
+  .pack-row-text small,
+  .pack-row-check {
+    display: none;
+  }
+
+}
+
+/* finding a pack by its name, over the list (a long list of packs) */
+.pack-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px 8px 2px;
+  padding: 3px 6px 3px 10px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+}
+
+.pack-find:focus-within {
+  background: var(--sky-soft);
+}
+
+.pack-find svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.pack-find input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  color: var(--ink);
+}
+
+.pack-find input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.pack-find button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: var(--ink);
+  border: 0;
+  border-radius: 50%;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  cursor: pointer;
+}
+
+.pack-none {
+  margin: 6px 4px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* under a list down the side: something to do with it (a new board) */
+.pack-foot {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 2px 0;
+  border-top: 3px dashed color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+/* a list that cannot be chosen from now (a round being played) */
+.pack-row:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pack-row:disabled:hover {
+  background: transparent;
+}
+
+/* the same page for the games of the older ones: the list beside, the game wide */
+.older-page:has(.memory-layout) {
+  max-width: 1180px;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { DECK_BY_ID, type MemoryItem } from '../games/memory/decks';
 import PictureCredits from '../games/memory/Credits';
 import ItemPicture from '../games/memory/ItemPicture';
@@ -9,6 +9,7 @@ import { fullSize } from '../games/memory/library';
 import PicturePicker, { type Picked } from '../games/memory/PicturePicker';
 import WordPictures from '../games/memory/WordPictures';
 import { playClick, playPop } from '../lib/sounds';
+import { useCanMake } from '../lib/auth';
 
 const EMPTY_ROW: MemoryItem = { emoji: '', word: '' };
 
@@ -47,6 +48,8 @@ type Choosing = { kind: 'icon' } | { kind: 'card'; row: number };
  * the wheel.
  */
 export default function MemoryWords() {
+  // (not with a student's account: back to the game, which shows them the packs it comes with)
+  const canMake = useCanMake();
   const [packs, setPacks] = useState<Pack[]>(allPacks);
   const [editing, setEditing] = useState<CustomPack | null>(null);
   const [choosing, setChoosing] = useState<Choosing | null>(null);
@@ -106,6 +109,8 @@ export default function MemoryWords() {
     keep(readPacks().filter((p) => p.id !== pack.id));
     playClick();
   };
+
+  if (!canMake) return <Navigate to="/memory" replace />;
 
   if (editing) {
     const set = (patch: Partial<CustomPack>) => setEditing({ ...editing, ...patch });
