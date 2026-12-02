@@ -3098,3 +3098,19 @@ idade".
 - Conferido digitando de verdade: "speaking" → Spin the Wheel, Don't Say It!, Would You Rather?;
   "MEMÓRY" → Memory Game; "11" → os quatro de 11+; "zzz" → o aviso; Esc → os oito; Kids → quatro,
   11+ → quatro; como aluno, sem a roleta; tamanho de celular; `npm run build`.
+
+### Favoritos na página inicial (2 de dezembro de 2026)
+
+Gustavo: "quero que tenha como favoritar também".
+- [x] Um coração desenhado no canto de cada cartão (`.game-fav`): clicar marca ou desmarca, sem
+      abrir o jogo (o coração fica ao lado do link, não dentro dele). Os favoritos vêm primeiro
+      na grade, cada grupo na ordem de sempre.
+- [x] Botão **Favourites** ao lado das idades: mostra só os favoritos; sem nenhum, "No favourites
+      yet. Tap the heart on a game!".
+- [x] Guardado no navegador, separado por conta (`funny-games:favourites:<id da conta>`, ou
+      `guest`): cada aluno que entra naquele computador tem os seus.
+- Conferido: marcar Wobble Run e Mystery Word (vão para a frente, a página não muda de endereço),
+  só os favoritos, recarregar a página (continuam), desmarcar (volta a ordem de sempre), o aviso
+  sem favoritos; dados de teste apagados depois; `npm run build`.
+- Limitação: os favoritos ficam naquele navegador; a mesma conta em outro computador não os vê
+  (para isso seria preciso guardar na conta, no Supabase).

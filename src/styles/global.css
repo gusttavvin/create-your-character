@@ -5553,3 +5553,53 @@ button.wyr-side:focus-visible {
   text-align: center;
   color: var(--muted);
 }
+
+/* a heart on each game's card, to keep it among one's favourites */
+.game-slot {
+  position: relative;
+  display: grid;
+}
+
+.game-fav {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 3px 0 var(--ink);
+  cursor: pointer;
+  transition: scale 0.12s ease;
+}
+
+.game-fav:hover {
+  scale: 1.1;
+}
+
+.game-fav svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
+.game-fav.is-on svg {
+  fill: var(--coral);
+}
+
+/* only the favourites: the button beside the ages */
+.games-hearts.is-on {
+  background: var(--rose-soft);
+}
+
+.games-hearts.is-on .btn-icon {
+  fill: var(--coral);
+}
