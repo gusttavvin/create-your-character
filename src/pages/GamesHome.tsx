@@ -7,6 +7,7 @@ import GameArt from '../components/GameArt';
 import Logo from '../components/Logo';
 import { useAuth, useCanMake } from '../lib/auth';
 import { playClick } from '../lib/sounds';
+import { plain } from '../lib/text';
 import WelcomePage, { wasWelcomed } from './WelcomePage';
 
 /** Little cast of characters peeking out of the Create Your Character card. */
@@ -25,14 +26,16 @@ function CharacterPeek() {
   );
 }
 
-/** A little hand-drawn star before each group's name. */
-function Star({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 40 40" aria-hidden>
-      <path d="M20 3 L23 16 L36 20 L23 24 L20 37 L17 24 L4 20 L17 16 Z" fill={color} stroke="var(--ink)" strokeWidth="3" strokeLinejoin="round" />
-    </svg>
-  );
-}
+/** Whom the games are for, to look for them by age. */
+const AGES = [
+  { id: 'all', label: 'All ages' },
+  { id: 'kids', label: 'Kids' },
+  { id: 'older', label: '11+' },
+] as const;
+type Age = (typeof AGES)[number]['id'];
+
+/** What a game is found by: its name, what it practises and whom it is for. */
+const found = (g: Game) => plain(`${g.title} ${g.learn} ${g.older ? '11+ 11 older teens' : 'kids children everyone'}`);
 
 function GameCard({ g }: { g: Game }) {
   return (
@@ -54,11 +57,15 @@ export default function GamesHome() {
   // the first time, the door: log in, create an account or play as a guest
   const [welcomed, setWelcomed] = useState(wasWelcomed);
   const canMake = useCanMake();
+  const [query, setQuery] = useState('');
+  const [age, setAge] = useState<Age>('all');
   if (hasBackend && ready && role === 'guest' && !welcomed) return <WelcomePage onDone={() => setWelcomed(true)} />;
   // (the wheel is the teacher's, to put her class on: a student's account does not see it)
   const games = canMake ? GAMES : GAMES.filter((g) => g.id !== 'wheel');
-  const younger = games.filter((g) => !g.older);
-  const older = games.filter((g) => g.older);
+  // every game together (they were in two groups, the older students' apart), found by typing
+  // a name or what it practises, every word typed, and by age
+  const words = plain(query).split(' ').filter(Boolean);
+  const shown = games.filter((g) => (age === 'all' || (age === 'older') === !!g.older) && words.every((w) => found(g).includes(w)));
   return (
     <div className="home">
       <section className="hero">
@@ -73,29 +80,44 @@ export default function GamesHome() {
         )}
       </section>
 
-      <section className="games-group">
-        <h2 className="games-group-title">
-          <Star color="var(--sun)" /> Play and create
-        </h2>
-        <div className="games">
-          {younger.map((g) => (
-            <GameCard key={g.id} g={g} />
+      <div className="games-find">
+        <label className="pack-find games-search">
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="M15.5 15.5 L21 21" />
+          </svg>
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+            placeholder="Search: name, topic or age…"
+            aria-label="Search a game by its name, what you practise or the age"
+            enterKeyHint="search"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          {query && (
+            <button type="button" aria-label="Show every game" onClick={() => setQuery('')}>
+              ×
+            </button>
+          )}
+        </label>
+        <div className="seg" role="group" aria-label="Age">
+          {AGES.map((a) => (
+            <button key={a.id} type="button" className={a.id === age ? 'is-on' : ''} aria-pressed={a.id === age} onClick={() => (playClick(), setAge(a.id))}>
+              {a.label}
+            </button>
           ))}
         </div>
-      </section>
+      </div>
 
-      {older.length > 0 && (
-        <section className="games-group is-older">
-          <h2 className="games-group-title">
-            <Star color="var(--coral)" /> For older students <span className="game-age">11+</span>
-          </h2>
-          <div className="games">
-            {older.map((g) => (
-              <GameCard key={g.id} g={g} />
-            ))}
-          </div>
-        </section>
-      )}
+      <div className="games">
+        {shown.map((g) => (
+          <GameCard key={g.id} g={g} />
+        ))}
+      </div>
+      {!shown.length && <p className="games-none">No game found. Try another word!</p>}
     </div>
   );
 }

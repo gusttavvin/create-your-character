@@ -4100,31 +4100,6 @@ body.is-dragging .stage.is-editing .char2d [data-part] {
   color: var(--muted);
 }
 
-.games-group {
-  max-width: 1100px;
-  margin: 30px auto 0;
-}
-
-.games-group-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 14px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.6rem;
-  color: var(--ink);
-}
-
-.games-group-title svg {
-  width: 1.1em;
-  height: 1.1em;
-}
-
-.games-group .games {
-  margin-top: 0;
-}
-
 .game-art {
   position: relative;
   align-items: stretch;
@@ -4159,11 +4134,6 @@ a.game-card:hover .game-art-thing {
 .hero-title {
   text-transform: none;
   letter-spacing: 0;
-}
-
-/* the four games for the older students fit on one row */
-.games-group.is-older .games {
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
 }
 
 /* the back of a memory card: mint with light stripes (the old blue to pink, in these colours,
@@ -5537,4 +5507,49 @@ button.wyr-side:focus-visible {
 /* the same page for the games of the older ones: the list beside, the game wide */
 .older-page:has(.memory-layout) {
   max-width: 1180px;
+}
+
+/* ------------------------------------------------- the home page: finding a game */
+
+/* every game together, and over them a place to type a name or what a game practises, and
+   whom it is for (they were in two groups, the older students' apart) */
+.games-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 1100px;
+  margin: 26px auto 0;
+}
+
+.games-search {
+  flex: 1 1 320px;
+  max-width: 560px;
+  margin: 0;
+  padding: 6px 8px 6px 14px;
+  box-shadow: var(--shadow);
+}
+
+.games-search svg {
+  width: 22px;
+  height: 22px;
+}
+
+.games-search input {
+  font-size: 1.05rem;
+}
+
+.games-find + .games {
+  /* (one game found keeps its size: it does not stretch across the page) */
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  margin-top: 22px;
+}
+
+.games-none {
+  margin: 30px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  text-align: center;
+  color: var(--muted);
 }

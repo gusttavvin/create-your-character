@@ -3079,3 +3079,22 @@ imagem junto, mas bonitinha".
 - Não mexi: os emojis das cartas da memória (são as figuras do jogo); o Would You Rather?, que
   já escolhe o tema numa grade própria (ainda com emoji); a roleta e as páginas de personagem,
   que ainda têm "🏠 Games"; os ▶ e ↺ dentro dos jogos (são sinais de texto, não emoji).
+
+## Página inicial: todos os jogos juntos, com busca e idade (2 de dezembro de 2026)
+
+Gustavo: "na página inicial não gostei de como tá a divisão dos jogos, pode deixar todos, sem
+divisão, e colocar uma caixinha de pesquisa que dê pra pesquisar por nome ou categoria, além da
+idade".
+- [x] Saíram os dois grupos ("Play and create" e "For older students 11+"): uma grade só, na
+      ordem de `src/games.ts`. Cada cartão continua com a etiqueta 11+ quando é o caso.
+- [x] Em cima da grade (`.games-find` em `GamesHome.tsx`): um campo de busca e três botões de
+      idade (All ages / Kids / 11+). A busca acha pelo nome e pelo que o jogo pratica (a
+      etiqueta `learn`, a "categoria"), sem diferença de maiúsculas e acentos, e todas as palavras
+      digitadas precisam bater; digitar "11" ou "kids" também acha pela idade. Esc ou × limpa.
+      "No game found. Try another word!" quando não há nenhum.
+- [x] Um jogo só encontrado mantém o tamanho do cartão (a grade esticava o cartão na página
+      inteira).
+- `plain()` (texto sem maiúsculas e acentos) foi para `lib/text.ts`, usado aqui e no `PickList`.
+- Conferido digitando de verdade: "speaking" → Spin the Wheel, Don't Say It!, Would You Rather?;
+  "MEMÓRY" → Memory Game; "11" → os quatro de 11+; "zzz" → o aviso; Esc → os oito; Kids → quatro,
+  11+ → quatro; como aluno, sem a roleta; tamanho de celular; `npm run build`.

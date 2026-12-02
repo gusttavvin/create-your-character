@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { plain } from '../lib/text';
 
 /**
  * The list down the side of a game's page to choose what to play with (a pack of the memory
@@ -14,15 +15,6 @@ export interface Pick {
   /** Under the name: how many words, cards or questions. */
   note?: string;
   art: ReactNode;
-}
-
-/** A name as it is looked for: without capitals, accents or spaces at its ends. */
-function plain(text: string) {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
 }
 
 export default function PickList({
