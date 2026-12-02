@@ -9,6 +9,7 @@ import QuizBoard from './pages/QuizBoard';
 import TabooGame from './pages/TabooGame';
 import MysteryWord from './pages/MysteryWord';
 import WouldYouRather from './pages/WouldYouRather';
+import WobbleRun from './pages/WobbleRun';
 import CharacterPicker from './pages/CharacterPicker';
 import BuilderPage from './pages/BuilderPage';
 import GalleryPage from './pages/GalleryPage';
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/dont-say-it" element={<TabooGame />} />
           <Route path="/mystery-word" element={<MysteryWord />} />
           <Route path="/would-you-rather" element={<WouldYouRather />} />
+          <Route path="/wobble-run" element={<WobbleRun />} />
           <Route path="/build/:kind" element={<BuilderPage />} />
           <Route path="/build/:kind/:id" element={<BuilderPage />} />
           <Route path="/gallery" element={<GalleryPage />} />

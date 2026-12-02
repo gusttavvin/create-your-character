@@ -50,6 +50,16 @@ export const GAMES: Game[] = [
     ready: true,
   },
   {
+    id: 'wobble-run',
+    title: 'Wobble Run',
+    blurb: "Run, jump and dive through wobbly obstacle courses. Don't fall, and grab the crown!",
+    learn: 'action words · listening',
+    emoji: '🏃',
+    path: '/wobble-run',
+    color: '#4FC3FF',
+    ready: true,
+  },
+  {
     id: 'quiz',
     title: 'Quiz Board',
     blurb: 'Teams pick a category and a value, answer in English and win the points.',

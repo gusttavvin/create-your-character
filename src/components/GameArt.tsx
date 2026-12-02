@@ -83,6 +83,25 @@ const THINGS: Record<string, ReactNode> = {
       <path d="M30 92 Q60 82 90 92" fill="none" stroke="var(--coral)" strokeWidth={5} />
     </Thing>
   ),
+  // a wobbler running at a spinning bar, the finish flag behind it
+  'wobble-run': (
+    <Thing>
+      <path d="M92 18 V70" />
+      {[0, 1, 2, 3].map((i) => (
+        <rect key={i} x={92 + (i % 2) * 9} y={18 + Math.floor(i / 2) * 9} width="9" height="9" fill={i === 0 || i === 3 ? INK : '#fff'} strokeWidth={2} />
+      ))}
+      <rect x="8" y="88" width="104" height="16" rx="8" fill="var(--sun)" />
+      <path d="M22 96 H30 M46 96 H54 M70 96 H78 M94 96 H102" stroke="#fff" strokeWidth={5} />
+      <path d="M40 78 L32 88 M58 78 L68 86" strokeWidth={7} stroke="var(--coral)" />
+      <rect x="28" y="30" width="44" height="54" rx="22" fill="var(--coral)" transform="rotate(8 50 57)" />
+      <path d="M30 56 L18 46 M72 60 L84 52" strokeWidth={7} stroke="var(--coral)" />
+      <circle cx="46" cy="48" r="7" fill="#fff" strokeWidth={2.5} />
+      <circle cx="62" cy="50" r="7" fill="#fff" strokeWidth={2.5} />
+      <circle cx="48" cy="49" r="2.5" fill={INK} stroke="none" />
+      <circle cx="64" cy="51" r="2.5" fill={INK} stroke="none" />
+      <path d="M48 62 Q54 68 61 63" fill="none" strokeWidth={3} />
+    </Thing>
+  ),
   // two choices, and "or" between them
   'would-you-rather': (
     <Thing>

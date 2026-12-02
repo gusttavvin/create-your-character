@@ -48,6 +48,11 @@ npm run build    # confere os tipos e gera o site
 - `src/games.ts` — lista de jogos da página inicial.
 - `src/pages/` — páginas: montar personagem, galeria, professora, jogo da memória
   (`MemoryGame`, palavras em `MemoryWords` e `src/games/memory/`) e roleta (`WheelGame`).
+- **Wobble Run** (`/wobble-run`, `pages/WobbleRun.tsx`): corrida de obstáculos em 3D,
+  eliminatória, contra robôs. O mundo e as regras estão em `src/games/wobble/sim.ts` (física
+  própria, sem biblioteca), as fases em `levels.ts`, os robôs em `bots.ts` e o desenho em
+  `Scene.tsx`. No `npm run dev`, `?round=2` ou `?round=3` começa naquela rodada. Leia a seção
+  dele no `TASKS.md` antes de mexer.
 - `src/characters/<personagem>/` — monster, dragon, princess, superhero, fairy:
   - `config.ts`: linhas da folha (categorias), opções, cores e a frase em inglês.
   - `parts.tsx`: desenhos 2D em SVG, cada peça numa caixa 512×512. As do monstro são

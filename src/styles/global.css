@@ -4738,3 +4738,377 @@ button.wyr-side:focus-visible {
   width: 100%;
   margin-top: 8px;
 }
+
+/* ------------------------------------------------------------ Wobble Run */
+
+.wobble {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* the screen the game is played on: as wide as the page, never taller than the window */
+.wobble-stage {
+  position: relative;
+  width: min(100%, calc((100vh - 210px) * 16 / 9));
+  min-width: min(100%, 520px);
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  overflow: hidden;
+  background: linear-gradient(180deg, #aee4ff 0%, #e6f7ff 100%);
+  border: 4px solid var(--ink);
+  border-radius: 26px;
+  box-shadow: 0 8px 0 var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.wobble-stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.wobble-canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.wobble-hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 58px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.wobble-chip {
+  padding: 4px 12px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble-soft);
+  font-family: var(--font-display);
+  font-size: clamp(0.8rem, 1.7vw, 1.05rem);
+  white-space: nowrap;
+}
+
+.wobble-chip.is-goal {
+  background: var(--sun);
+}
+
+.wobble-full {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* three, two, one, go; qualified, eliminated */
+.wobble-banner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(3.5rem, 16vw, 10rem);
+  color: var(--sun);
+  -webkit-text-stroke: 6px var(--ink);
+  paint-order: stroke fill;
+  pointer-events: none;
+  animation: wobble-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.wobble-banner.is-flash {
+  font-size: clamp(2.2rem, 9vw, 6rem);
+  color: var(--mint);
+  animation: wobble-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both, wobble-fade 0.5s 2.6s ease-in both;
+}
+
+.wobble-banner.is-out {
+  color: var(--coral);
+}
+
+@keyframes wobble-pop {
+  from {
+    scale: 0.3;
+    opacity: 0;
+  }
+}
+
+@keyframes wobble-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+.wobble-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  translate: -50% 0;
+  max-width: 80%;
+  padding: 8px 20px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble-soft);
+  box-shadow: 0 4px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 2.6vw, 1.6rem);
+  text-align: center;
+  pointer-events: none;
+  animation: wobble-pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+/* the card before a round */
+.wobble-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: min(80%, 380px);
+  padding: 18px 30px 22px;
+  background: #fff;
+  border: 4px solid var(--ink);
+  border-radius: var(--wobble-soft);
+  box-shadow: 0 8px 0 var(--ink);
+  text-align: center;
+  animation: wobble-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.wobble-card h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  color: var(--coral);
+  -webkit-text-stroke: 3px var(--ink);
+  paint-order: stroke fill;
+}
+
+.wobble-card p {
+  margin: 0;
+  font-size: clamp(1rem, 2.4vw, 1.35rem);
+}
+
+.wobble-card-round,
+.wobble-card-tag {
+  padding: 2px 12px;
+  background: var(--sun);
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble-soft);
+  font-family: var(--font-display);
+}
+
+.wobble-card-tag {
+  margin-top: 8px;
+  background: var(--sky-soft);
+}
+
+/* choosing a wobbler, and the end */
+.wobble-menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* (taller than a small screen: it starts at the top and scrolls, not cut at both ends) */
+  justify-content: safe center;
+  gap: clamp(4px, 1.2vh, 12px);
+  padding: 12px 16px;
+  text-align: center;
+  background: radial-gradient(circle at 20% 20%, rgba(255, 194, 61, 0.45), transparent 40%), radial-gradient(circle at 85% 80%, rgba(255, 107, 74, 0.3), transparent 42%),
+    linear-gradient(180deg, #aee4ff 0%, #e6f7ff 100%);
+  touch-action: auto;
+  overflow: auto;
+}
+
+.wobble-menu h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 3.6vw, 2.4rem);
+  color: #fff;
+  -webkit-text-stroke: 3px var(--ink);
+  paint-order: stroke fill;
+}
+
+.wobble-menu h2.is-win {
+  color: var(--sun);
+  font-size: clamp(1.8rem, 5vw, 3.2rem);
+}
+
+.wobble-menu p {
+  margin: 0;
+}
+
+.wobble-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.wobble-pick-me {
+  width: clamp(110px, 20vh, 190px);
+  height: clamp(120px, 24vh, 220px);
+}
+
+.wobble-preview {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.wobble-pick-rows {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.wobble-label {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+}
+
+.wobble-swatches,
+.wobble-hats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 300px;
+}
+
+.wobble-swatches button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.wobble-swatches button.is-on {
+  outline: 4px solid #fff;
+  box-shadow: 0 0 0 7px var(--ink);
+}
+
+.wobble-hats button {
+  padding: 2px 10px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble-soft);
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.wobble-hats button.is-on {
+  background: var(--sun);
+}
+
+.wobble-play {
+  font-size: clamp(1.1rem, 2.6vw, 1.5rem);
+  padding: 8px 34px;
+}
+
+.wobble-how {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* a touch screen: the stick on the left, JUMP on the right */
+.wobble-stick {
+  position: absolute;
+  left: 4%;
+  bottom: 8%;
+  width: 124px;
+  height: 124px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.45);
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+}
+
+.wobble-stick span {
+  width: 54px;
+  height: 54px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+}
+
+.wobble-jump {
+  position: absolute;
+  right: 4%;
+  bottom: 10%;
+  width: 104px;
+  height: 104px;
+  background: var(--coral);
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 6px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: #fff;
+  -webkit-text-stroke: 1px var(--ink);
+}
+
+.wobble-jump:active {
+  translate: 0 4px;
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+@media (max-width: 640px) {
+  .wobble-stage {
+    aspect-ratio: 3 / 4;
+    width: 100%;
+  }
+
+  /* a phone: everything of the menu on the screen at once, Play included */
+  .wobble-menu h2 {
+    margin: 0 44px;
+    font-size: 1.15rem;
+    -webkit-text-stroke-width: 2px;
+  }
+
+  .wobble-pick {
+    gap: 6px;
+  }
+
+  .wobble-pick-me {
+    width: 84px;
+    height: 100px;
+  }
+
+  .wobble-swatches button {
+    width: 28px;
+    height: 28px;
+  }
+
+  .wobble-how {
+    font-size: 0.75rem;
+  }
+}

@@ -2871,3 +2871,77 @@ entra na conta de student".
       Fredoka ("robotizada, parecendo letra de editorial") em todo o site: títulos, logo, nomes das
       cartas, perguntas, resultado e desenhos das capas. Os bonequinhos de perfil ela não quis
       ("muito mal feitos"): ficaram de fora.
+
+## Wobble Run: corrida de obstáculos em 3D, eliminatória (2 de dezembro de 2026)
+
+Gustavo: "quero que você crie um Stumble Guys nesse jogo, mesma mecânica, mesmo estilo de jogo,
+mesmas missões... vai ser um novo jogo, igual todos têm aí, chame de outro nome, crie um nome".
+- [x] Jogo novo **Wobble Run** (`/wobble-run`, cartão na página inicial, capa em `GameArt.tsx`):
+      16 bonecos (o jogador e 15 robôs), 3 rodadas eliminatórias, 1 coroa. Correr, pular e
+      mergulhar (pular de novo no ar); quem é atingido rola no chão; quem cai volta ao último
+      ponto de controle (corrida) ou está fora (sobrevivência).
+      - **Round 1, Spin Street** (corrida, 10 de 16 passam): barras giratórias, plataformas que
+        deslizam sobre o vão, martelos em pêndulo, postes que quicam, bolas rolando na rampa.
+      - **Round 2, Beam Party** (sobrevivência, 5 de 10 passam): chão redondo com duas vigas baixas
+        girando em sentidos opostos, cada vez mais rápido.
+      - **Round 3, Crown Climb** (final, 1 vencedor): discos giratórios, ponte estreita com
+        martelos, degraus, uma última barra e a coroa.
+- [x] Inglês: tudo na tela em inglês e falado em voz alta (`speak`): o cartão de cada rodada,
+      "Go!", as dicas ao chegar em cada trecho ("Jump over the spinning bars!", "Wait for the
+      platforms!", "Watch out for the hammers!"...), "Qualified!", "Eliminated!", "You win!".
+- [x] Controles: setas ou WASD, Espaço pula, Espaço de novo no ar mergulha; em tela de toque, um
+      direcional à esquerda e o botão JUMP à direita; botão de tela cheia. Escolha de cor e chapéu
+      do boneco (guardada no computador).
+- Como é feito (sem biblioteca de física, sem modelos prontos):
+  - `src/games/wobble/sim.ts`: o mundo. Um corredor é uma bola (mais uma menor para a cabeça)
+    empurrada para fora de caixas, bolas e cilindros, alguns em movimento; a velocidade do ponto
+    tocado vem da posição anterior da peça (carrega quem está em cima de plataforma ou disco e
+    derruba quem é atingido). 60 passos por segundo, tudo em números mudados no lugar.
+  - `levels.ts`: as três fases, feitas de poucas peças (`floor`, `ramp`, `spinner`, `slider`,
+    `pendulum`, `bumper`, `roller`), com o caminho dos robôs (`path`), os pontos de controle e as
+    dicas. `bots.ts`: o que cada robô quer fazer (segue o caminho na sua faixa, espera a
+    plataforma, pula vãos e barras, espera o martelo, desvia de bolas e postes; `skill` é a
+    frequência com que acerta).
+  - `Scene.tsx`: o desenho (react-three-fiber): cada malha copia a posição do mundo a cada quadro,
+    nada disso fica em estado do React. `pages/WobbleRun.tsx`: menu, teclas e toque, contagem,
+    placar, dicas e a passagem de rodada.
+  - Só no `npm run dev`: `?round=2` ou `?round=3` começa naquela rodada, e `window.__wobble` dá
+    acesso ao mundo e aos controles, para testar.
+- Erros no caminho (para não repetir):
+  - Um `else` solto depois de dois `for ... if` fazia quem cruzava a chegada parar de pisar no
+    chão e cair (a tela ficava só com o céu).
+  - A segunda viga da Beam Party era alta ("não pule"): onde cruzava com a baixa ("pule") não
+    havia saída, e isso acontecia logo na largada. Virou uma segunda viga baixa, mais curta.
+  - As vigas começavam em cima de corredores; agora nascem entre dois e só giram depois do "Go!".
+  - Perto do centro a viga passa devagar e pular parado cai em cima dela: os robôs correm contra
+    a viga ao pular. Eles também atravessavam o centro e ficavam presos no poste.
+  - Os robôs ficavam quicando nos postes para sempre: menos postes, quique mais fraco, e eles
+    desviam.
+  - Gustavo, jogando: "ele trava quando toca aqui" (nos postes que quicam). Caindo em cima de um
+    poste (pulando nele), o empurrão era só para cima: o boneco quicava ali para sempre, rolando,
+    sem controle. E correndo de frente, voltava reto para trás e batia de novo. Agora o poste
+    joga para fora do seu centro, onde quer que seja tocado, e um pouco para o lado em que o
+    boneco ia (ele contorna); o quique ficou mais curto (0,2 s sem controle). Conferido: solto em
+    cima do poste, sai e fica de pé; correndo de frente, atravessa o campo de postes.
+  - Gustavo: "melhorar a maneira que a câmera fica no jogo 2". Na Beam Party ela ficava alta
+    sobre o chão inteiro, parada: o boneco pequeno, e viga baixa vista de cima é difícil de
+    acertar o pulo. Agora fica atrás do boneco, na linha do centro até ele, mais perto e mais
+    baixa, olhando para o centro, e gira devagar com ele (não gira junto ao poste do meio). As
+    teclas seguem a imagem: para cima vai para o centro, esquerda e direita dão a volta
+    (`yaw` em `Scene.tsx`). Conferido de três lados do chão por teclas simuladas.
+  - Na Beam Party a viga comprida girava primeiro na direção do jogador e o acertava 0,3 s
+    depois do "Go!". As duas vigas agora começam indo para longe dele: parado, o jogador só é
+    atingido depois de uns 2,7 s.
+- Conferido:
+  - As três fases só com robôs, aceleradas: Spin Street fecha os 10 classificados em 49–61 s,
+    Beam Party dura 28–42 s, Crown Climb tem vencedor em ~20–25 s.
+  - 12 torneios com um jogador automático cuidadoso: passou 12 vezes da rodada 1, 9 da rodada 2 e
+    ganhou 7 finais; nenhuma posição inválida, ninguém caído depois da chegada.
+  - No navegador: menu, as três rodadas inteiras com o boneco no piloto automático, teclado
+    (andar, pular, mergulhar), "Qualified!", passagem de rodada, 2º lugar na final, vitória com
+    a coroa; tamanho de celular com direcional e JUMP; cartão na página inicial; console limpo;
+    `npm run build`.
+- Limitações reais: é um jogador contra robôs (não há partida online com a turma); uma só fase
+  por rodada (sempre as mesmas três); sem música; a câmera é fixa atrás do boneco (não gira);
+  desempenho em celular e tablet de verdade ainda não medido; ninguém jogou com as mãos ainda,
+  só por teclas simuladas e piloto automático, então a dificuldade para crianças é uma estimativa.
