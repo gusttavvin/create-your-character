@@ -2945,3 +2945,51 @@ mesmas missões... vai ser um novo jogo, igual todos têm aí, chame de outro no
   por rodada (sempre as mesmas três); sem música; a câmera é fixa atrás do boneco (não gira);
   desempenho em celular e tablet de verdade ainda não medido; ninguém jogou com as mãos ainda,
   só por teclas simuladas e piloto automático, então a dificuldade para crianças é uma estimativa.
+
+### Wobble Run: relógio da rodada 2 e cinco mapas novos (2 de dezembro de 2026)
+
+Gustavo: "o tempo tá desregulado no segundo round" e "quero que crie mais mapas, igual do Stumble
+Guys".
+- [x] **Relógio.** Na Beam Party o relógio contava de 75 s, mas a rodada acaba quando sobram 5,
+      não pelo tempo; quando o jogador caía, o limite era encurtado e o relógio pulava para 2 s e
+      0 s; e depois de 1 minuto as vigas voltavam de repente à velocidade inicial (o termo ao
+      quadrado parava de crescer). Agora: rodadas de "últimos em pé" não mostram relógio, só
+      "N left · 5 go on"; encerrar a rodada mais cedo (jogador classificado ou fora) é um valor
+      separado (`cut` em `sim.ts`) e não mexe no relógio da tela; as vigas aceleram por um minuto
+      e depois seguem na velocidade máxima. **Suposição minha sobre o que ele quis dizer**: se for
+      outra coisa (ritmo das vigas, duração da rodada), ajustar.
+- [x] **Mapas sorteados.** Cada partida sorteia um mapa por rodada (`POOLS` e `drawRounds` em
+      `levels.ts`), sem repetir:
+      - Rodada 1 (corrida, 10 de 16): Spin Street, **Lava Leap** (subida por pedras, rampa com
+        bolas de fogo, barras, plataformas e martelos, com a lava subindo atrás: quem cai volta ao
+        ponto de controle, a não ser que a lava já o tenha coberto) e **Disc Dash** (discos
+        giratórios, barras e postes, plataformas, ponte com martelos, degraus).
+      - Rodada 2 (últimos em pé, 5 de 10): Beam Party, **Tile Drop** (dois andares de azulejos
+        que ficam brancos, tremem e caem 0,9 s depois de pisados) e **Wall Dash** (fileiras de
+        paredes deslizando sobre a plataforma, cada vez mais rápidas: achar o vão ou pular o bloco
+        baixo listrado).
+      - Final (1 vencedor): Crown Climb, **Ball Mountain** (duas rampas com bolas rolando, uma
+        barra no meio, um martelo e a coroa) e Tile Drop (vence o último em pé).
+- Peças e regras novas em `sim.ts`: azulejo com `fuse`/`lit`/`gone`; `lavaY` (lava que sobe) e
+  a regra do ponto de controle coberto; corredor preso ao chão em descida; empate entre os
+  últimos a cair (os últimos a cair passam, ou vencem). Em `bots.ts`: modo `tiles` (fica no
+  azulejo até ele tremer e vai para um inteiro com mais inteiros em volta) e `walls` (vai para a
+  faixa livre mais próxima da fileira que vem). Em `Scene.tsx`: materiais compartilhados por
+  aparência e cor (o Tile Drop tem 242 azulejos), lava no lugar da água, câmera mais baixa no
+  andar de baixo do Tile Drop.
+- Só no `npm run dev`: `?round=2&map=tiles` põe aquele mapa naquela rodada.
+- Erros no caminho: a lava a 0,25 m/s nunca alcançava ninguém (a rodada acabava antes): 0,33;
+  o arco de largada tapava as primeiras pedras do Lava Leap (saiu); no andar de baixo do Tile
+  Drop os azulejos de cima tapavam a câmera; as paredes que já tinham passado ficavam entre a
+  câmera e os bonecos (agora caem ao sair da plataforma); quando os últimos caíam no mesmo
+  instante passavam menos de 5 (ou nenhum vencedor na final).
+- Conferido: cada mapa novo no navegador com o boneco em piloto automático (telas de cada
+  trecho), console limpo; 15 torneios completos com mapas sorteados e um jogador automático:
+  nenhuma rodada sem fim, nenhuma posição inválida, final sempre com 1 vencedor; durações só com
+  robôs: Lava Leap 35–49 s, Disc Dash 37–45 s, Tile Drop 19–33 s (final 39–43 s), Wall Dash
+  18–30 s, Ball Mountain 17–18 s; rodada 2 sem relógio e sem pulo quando o jogador cai;
+  `npm run build`.
+- Limitações: ninguém jogou os mapas novos com as mãos, só piloto automático; no Tile Drop o
+  piloto automático sobrevive pouco (2 de 5), então a dificuldade para uma pessoa não foi medida;
+  a Ball Mountain pode estar fácil (o piloto automático ganhou 4 de 4); desempenho do Tile Drop
+  (242 azulejos) em celular não medido.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { STEP, makeRunner, type Runner, type Sim, type Solid } from './sim';
@@ -108,32 +108,48 @@ const banner = (text: string, color: string) =>
 
 const mat = (color: string, map?: THREE.Texture) => new THREE.MeshStandardMaterial(map ? { map, roughness: 0.78, metalness: 0 } : { color, roughness: 0.78, metalness: 0 });
 
-function materialsFor(s: Solid): THREE.Material[] {
-  if (s.shape === 'box') {
-    if (s.look === 'top') {
-      const side = mat(shade(s.color, 0.72));
-      return [side, side, mat(s.color), side, side, side];
-    }
-    if (s.look === 'stripes') return [mat(s.color, stripes(s.color))];
-    return [mat(s.color)];
+/** A solid's materials, made once for each look and colour and shared by all of that kind (Tile Drop alone has 242 tiles). */
+const MATERIALS = new Map<string, THREE.Material[]>();
+function materialsFor(s: Solid, color = s.color): THREE.Material[] {
+  const key = `${s.shape}-${s.look}-${s.role === 'bumper'}-${color}`;
+  let m = MATERIALS.get(key);
+  if (!m) {
+    if (s.shape === 'box') {
+      if (s.look === 'top') {
+        const side = mat(shade(color, 0.72));
+        m = [side, side, mat(color), side, side, side];
+      } else m = [s.look === 'stripes' ? mat(color, stripes(color)) : mat(color)];
+    } else if (s.shape === 'cyl') {
+      const side = mat(s.role === 'bumper' ? color : shade(color, 0.72));
+      m = [side, s.look === 'pie' ? mat(color, pie(color)) : mat(s.role === 'bumper' ? '#ffffff' : color), side];
+    } else m = [s.look === 'halves' ? mat(color, halves(color)) : mat(color)];
+    MATERIALS.set(key, m);
   }
-  if (s.shape === 'cyl') {
-    const side = mat(s.role === 'bumper' ? s.color : shade(s.color, 0.72));
-    const top = s.look === 'pie' ? mat(s.color, pie(s.color)) : mat(s.role === 'bumper' ? '#ffffff' : s.color);
-    return [side, top, side];
-  }
-  return [s.look === 'halves' ? mat(s.color, halves(s.color)) : mat(s.color)];
+  return m;
 }
 
 function SolidMesh({ s }: { s: Solid }) {
   const ref = useRef<THREE.Mesh>(null);
   const mats = useMemo(() => materialsFor(s), [s]);
-  useEffect(() => () => new Set(mats).forEach((m) => m.dispose()), [mats]);
-  useFrame(() => {
+  // a tile that drops goes white as soon as it is stepped on, shakes, and falls
+  const lit = useMemo(() => (s.fuse === undefined ? null : materialsFor(s, '#ffffff')), [s]);
+  const shown = useRef(false);
+  useFrame(({ clock }) => {
     const m = ref.current;
-    if (!m || !s.move) return;
-    m.position.copy(s.pos);
-    m.quaternion.copy(s.quat);
+    if (!m) return;
+    if (s.move) {
+      m.position.copy(s.pos);
+      m.quaternion.copy(s.quat);
+    } else if (lit) {
+      const on = s.lit! >= 0;
+      if (on !== shown.current) {
+        shown.current = on;
+        m.material = on ? lit : mats;
+      }
+      m.visible = s.pos.y > -40;
+      m.position.copy(s.pos);
+      if (on && !s.gone) m.position.x += Math.sin(clock.elapsedTime * 55) * 0.05;
+    }
   });
   return (
     <mesh ref={ref} position={s.pos} quaternion={s.quat} material={mats.length === 1 ? mats[0] : mats}>
@@ -212,7 +228,23 @@ function seeded(seed: number) {
   return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 }
 
-function Sky({ level }: { level: Built }) {
+/** The water under the course, or the lava, which rises. */
+function Liquid({ sim }: { sim: Sim }) {
+  const ref = useRef<THREE.Mesh>(null);
+  const level = sim.level;
+  useFrame(() => {
+    if (ref.current && level.lava) ref.current.position.y = sim.lavaY;
+  });
+  return (
+    <mesh ref={ref} position={[0, level.waterY, -level.length / 2]} rotation-x={-Math.PI / 2}>
+      <circleGeometry args={[420, 48]} />
+      {level.lava ? <meshStandardMaterial color="#ff6a1f" emissive="#ff3b00" emissiveIntensity={0.55} roughness={0.5} /> : <meshStandardMaterial color="#43b9f2" roughness={0.35} />}
+    </mesh>
+  );
+}
+
+function Sky({ sim }: { sim: Sim }) {
+  const level: Built = sim.level;
   const clouds = useMemo(() => {
     const rand = seeded(level.length * 7 + 3);
     return Array.from({ length: 18 }, (_, i) => {
@@ -227,10 +259,7 @@ function Sky({ level }: { level: Built }) {
       <ambientLight intensity={1.05} />
       <hemisphereLight args={['#ffffff', '#ffe9c9', 0.5]} />
       <directionalLight position={[8, 16, 10]} intensity={1.5} />
-      <mesh position={[0, level.waterY, -level.length / 2]} rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[420, 48]} />
-        <meshStandardMaterial color="#43b9f2" roughness={0.35} />
-      </mesh>
+      <Liquid sim={sim} />
       {clouds.map((c, i) => (
         <group key={i} position={[c.x, c.y, c.z]} scale={c.s}>
           {[
@@ -447,6 +476,8 @@ export function Wobbler({ r, you }: { r: Runner; you?: boolean }) {
 
 /* ------------------------------------------------------------------ the round */
 
+const UNDER = { up: 4.4, back: 7, ahead: 2 };
+
 function World({ sim, pad }: { sim: Sim; pad: Pad }) {
   const { camera } = useThree();
   const acc = useRef(0);
@@ -457,14 +488,14 @@ function World({ sim, pad }: { sim: Sim; pad: Pad }) {
   const floorY = useRef(0);
   /** On the round floor: where round its middle the camera stands (it looks in from there). */
   const yaw = useRef(Math.PI / 2);
-  const survival = sim.level.kind === 'survival';
+  const orbit = sim.level.camera === 'orbit';
 
   useFrame((_, delta) => {
     acc.current += Math.min(delta, 0.1);
     for (let n = 0; acc.current >= STEP && n < 6; n++) {
       const p = sim.player;
       if (p && !p.out) {
-        if (survival) {
+        if (orbit) {
           // the camera looks at the middle from behind the player and turns with them, so the
           // keys go by the picture: up is towards the middle, left and right go round it
           const c = Math.cos(yaw.current);
@@ -487,12 +518,14 @@ function World({ sim, pad }: { sim: Sim; pad: Pad }) {
     let f: Runner | undefined = sim.player && !sim.player.out ? sim.player : undefined;
     if (!f) f = sim.runners.find((r) => !r.out && !r.finished) ?? sim.runners.find((r) => !r.out);
     if (!f) return;
-    const cam = sim.level.cam;
+    // (Tile Drop's lower floor: under the upper one, lower and nearer, or the tiles above hid it)
+    const tiles = sim.level.tiles;
+    const cam = tiles && floorY.current < tiles.tops[1] + 3 ? UNDER : sim.level.cam;
     const k = first.current ? 1 : 1 - Math.exp(-delta * 6);
     // (it follows the ground under them, not every jump)
     const ground = f.grounded ? f.pos.y : Math.min(f.pos.y, Math.max(floorY.current, f.shadowY));
     floorY.current += (ground - floorY.current) * (first.current ? 1 : 1 - Math.exp(-delta * 4));
-    if (survival) {
+    if (orbit) {
       // behind them, on the line from the middle through them, looking in: the beams are seen
       // coming. (It was high over the whole floor and still: the player was small, and a low beam
       // seen from above is hard to time.) It turns gently, and not at all right by the post,
@@ -514,7 +547,7 @@ function World({ sim, pad }: { sim: Sim; pad: Pad }) {
 
   return (
     <>
-      <Sky level={sim.level} />
+      <Sky sim={sim} />
       {sim.solids.map((s, i) => (
         <SolidMesh key={i} s={s} />
       ))}

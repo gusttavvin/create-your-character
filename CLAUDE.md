@@ -50,8 +50,9 @@ npm run build    # confere os tipos e gera o site
   (`MemoryGame`, palavras em `MemoryWords` e `src/games/memory/`) e roleta (`WheelGame`).
 - **Wobble Run** (`/wobble-run`, `pages/WobbleRun.tsx`): corrida de obstáculos em 3D,
   eliminatória, contra robôs. O mundo e as regras estão em `src/games/wobble/sim.ts` (física
-  própria, sem biblioteca), as fases em `levels.ts`, os robôs em `bots.ts` e o desenho em
-  `Scene.tsx`. No `npm run dev`, `?round=2` ou `?round=3` começa naquela rodada. Leia a seção
+  própria, sem biblioteca), os mapas em `levels.ts` (oito, um sorteado por rodada: `POOLS`), os robôs em
+  `bots.ts` e o desenho em `Scene.tsx`. No `npm run dev`, `?round=2&map=tiles` começa naquela
+  rodada com aquele mapa. Leia a seção
   dele no `TASKS.md` antes de mexer.
 - `src/characters/<personagem>/` — monster, dragon, princess, superhero, fairy:
   - `config.ts`: linhas da folha (categorias), opções, cores e a frase em inglês.

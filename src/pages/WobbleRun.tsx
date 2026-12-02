@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import GameHead from '../games/older/GameHead';
 import WobbleScene, { WobblerPreview, type Pad } from '../games/wobble/Scene';
-import { ROUNDS, buildLevel, type LevelId } from '../games/wobble/levels';
+import { POOLS, buildLevel, drawRounds, type LevelId } from '../games/wobble/levels';
 import { Sim, type Entrant, type Runner, type SimEvent } from '../games/wobble/sim';
 import { useAuth } from '../lib/auth';
 import { burstConfetti } from '../lib/confetti';
@@ -19,6 +19,7 @@ import { speak } from '../lib/speech';
  * one round to the next.
  */
 const PLAYERS = 16;
+const ROUNDS = POOLS.length;
 const COLORS = ['#ff6b4a', '#ffc23d', '#2ec4a6', '#4fc3ff', '#b69ce0', '#ff8fc7', '#7ed957', '#ff8a2a'];
 const BOT_COLORS = [...COLORS, '#f2545b', '#3d9be9', '#f7a9d0', '#8bd3c7', '#c9b037', '#9b6fd6', '#59c36a', '#ffb07c'];
 const HATS = ['None', 'Antenna', 'Cap', 'Tuft', 'Band'];
@@ -158,8 +159,8 @@ function Round({ id, no, entrants, touch, onDone }: { id: LevelId; no: number; e
   const [hint, setHint] = useState('');
   const [flash, setFlash] = useState('');
   const events = useRef<(e: SimEvent, r: Runner | null) => void>(() => {});
-  const sim = useMemo(() => new Sim(buildLevel(id, entrants.length), entrants, (e, r) => events.current(e, r)), [id, entrants]);
-  const final = no === ROUNDS.length;
+  const final = no === ROUNDS;
+  const sim = useMemo(() => new Sim(buildLevel(id, entrants.length, final), entrants, (e, r) => events.current(e, r)), [id, entrants, final]);
   const { setStick } = useControls(pad, phase === 'count' || phase === 'play');
 
   events.current = (e, r) => {
@@ -248,14 +249,20 @@ function Round({ id, no, entrants, touch, onDone }: { id: LevelId; no: number; e
       <WobbleScene sim={sim} pad={pad} />
       <div className="wobble-hud">
         <span className="wobble-chip">
-          Round {no}/{ROUNDS.length} · <b>{sim.level.name}</b>
+          Round {no}/{ROUNDS} · <b>{sim.level.name}</b>
         </span>
         {(phase === 'play' || phase === 'over') && (
           <>
-            <span className="wobble-chip is-goal">{final ? 'First to the crown wins!' : race ? `Qualified ${Math.min(hud.done, sim.qualify)}/${sim.qualify}` : `${hud.alive} left · ${sim.qualify} go on`}</span>
-            <span className="wobble-chip">
-              {race && sim.player && !sim.player.finished && <b>{ordinal(hud.place)} · </b>}⏱ {left}s
+            <span className="wobble-chip is-goal">
+              {race ? (final ? 'First to the crown wins!' : `Qualified ${Math.min(hud.done, sim.qualify)}/${sim.qualify}`) : final ? `${hud.alive} left · the last one wins!` : `${hud.alive} left · ${sim.qualify} go on`}
             </span>
+            {/* a race has its clock; a round of last ones standing ends when enough have fallen,
+                whatever the time (its clock ran to nothing and jumped: "o tempo tá desregulado") */}
+            {race && (
+              <span className="wobble-chip">
+                {sim.player && !sim.player.finished && !sim.player.out && <b>{ordinal(hud.place)} · </b>}⏱ {left}s
+              </span>
+            )}
           </>
         )}
       </div>
@@ -303,7 +310,7 @@ export default function WobbleRun() {
   const { displayName, role } = useAuth();
   const stage = useRef<HTMLDivElement>(null);
   const [look, setLook] = useState(savedLook);
-  const [game, setGame] = useState<{ round: number; entrants: Entrant[]; run: number } | null>(null);
+  const [game, setGame] = useState<{ round: number; maps: LevelId[]; entrants: Entrant[]; run: number } | null>(null);
   const [end, setEnd] = useState<{ won: boolean; round: number; place: number } | null>(null);
   const touch = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches, []);
 
@@ -318,13 +325,19 @@ export default function WobbleRun() {
   const start = () => {
     setEnd(null);
     const all = entrantsFor(role === 'guest' ? 'You' : displayName, look.color, look.hat);
-    // (while working on it: ?round=2 or ?round=3 starts at that round, with as many as reach it)
-    const from = import.meta.env.DEV ? Math.min(ROUNDS.length, Math.max(1, Number(new URLSearchParams(location.search).get('round')) || 1)) - 1 : 0;
-    setGame((g) => ({ round: from, entrants: all.slice(0, [PLAYERS, 10, 5][from]), run: (g?.run ?? 0) + 1 }));
+    // a map drawn for each round
+    const maps = drawRounds();
+    // (while working on it: ?round=2 or ?round=3 starts at that round, with as many as reach
+    // it, and ?map=tiles puts that map there)
+    const q = new URLSearchParams(location.search);
+    const from = import.meta.env.DEV ? Math.min(ROUNDS, Math.max(1, Number(q.get('round')) || 1)) - 1 : 0;
+    const map = import.meta.env.DEV ? (q.get('map') as LevelId | null) : null;
+    if (map && POOLS[from].includes(map)) maps[from] = map;
+    setGame((g) => ({ round: from, maps, entrants: all.slice(0, [PLAYERS, 10, 5][from]), run: (g?.run ?? 0) + 1 }));
   };
   const done = (r: RoundResult) => {
     if (!game) return;
-    const last = game.round === ROUNDS.length - 1;
+    const last = game.round === ROUNDS - 1;
     if (r.through && !last) {
       setGame({ ...game, round: game.round + 1, entrants: r.qualified });
       return;
@@ -348,13 +361,13 @@ export default function WobbleRun() {
     <div className="wobble">
       <GameHead first="Wobble" second="Run" sub="Run, jump and dive through the obstacle course. Don't fall, and grab the crown!" />
       <div className="wobble-stage" ref={stage}>
-        {game && <Round key={`${game.run}-${game.round}`} id={ROUNDS[game.round]} no={game.round + 1} entrants={game.entrants} touch={touch} onDone={done} />}
+        {game && <Round key={`${game.run}-${game.round}`} id={game.maps[game.round]} no={game.round + 1} entrants={game.entrants} touch={touch} onDone={done} />}
         {!game && (
           <div className="wobble-menu">
             {end ? (
               <>
-                <h2 className={end.won ? 'is-win' : ''}>{end.won ? '👑 You win!' : end.round === ROUNDS.length ? `${ordinal(end.place)} place!` : 'Eliminated!'}</h2>
-                <p>{end.won ? 'You grabbed the crown. You are the champion!' : end.round === ROUNDS.length ? 'The crown got away. So close!' : `You finished ${ordinal(end.place)} in round ${end.round}. Try again!`}</p>
+                <h2 className={end.won ? 'is-win' : ''}>{end.won ? '👑 You win!' : end.round === ROUNDS ? `${ordinal(end.place)} place!` : 'Eliminated!'}</h2>
+                <p>{end.won ? 'The crown is yours. You are the champion!' : end.round === ROUNDS ? 'The crown got away. So close!' : `You finished ${ordinal(end.place)} in round ${end.round}. Try again!`}</p>
               </>
             ) : (
               <>

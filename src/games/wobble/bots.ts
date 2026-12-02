@@ -1,11 +1,14 @@
 import { Vector3 } from 'three';
-import { groundHeight, type Runner, type Sim } from './sim';
+import { groundHeight, type Runner, type Sim, type Solid } from './sim';
 
 /**
  * What a bot wants to do this step: which way to run and whether to jump. It follows the
  * course's waypoints in its own lane, waits for a sliding platform to come, jumps gaps and
- * spinning bars, waits for a hammer to pass and steps away from rolling balls. How often it
- * does the right thing is its `skill`: the rest of the time it runs straight in, as a child would.
+ * spinning bars, waits for a hammer to pass and steps away from rolling balls. On a round floor
+ * it walks about and runs at the beams to jump them; on the dropping tiles it stands on one until
+ * it shakes and steps to a whole one; before the sliding walls it goes to the nearest gap. How
+ * often it does the right thing is its `skill`: the rest of the time it runs straight in, as a
+ * child would.
  */
 const _dir = new Vector3();
 const _now = new Vector3();
@@ -26,10 +29,82 @@ export function botThink(sim: Sim, r: Runner, dt: number) {
     return;
   }
   const L = sim.level;
+  const mode = L.bots ?? (L.kind === 'race' ? 'path' : 'arena');
   let tx: number;
   let tz: number;
   let wait = false;
-  if (L.kind === 'survival') {
+  if (mode === 'tiles') {
+    const T = L.tiles!;
+    const mid = (T.size - 1) / 2;
+    // the floor it stands on, or is falling to
+    let k = T.tops.findIndex((top) => r.pos.y > top - 1);
+    if (k < 0) k = T.tops.length - 1;
+    const at = (i: number, j: number): Solid | undefined => (i < 0 || j < 0 || i >= T.size || j >= T.size ? undefined : T.floors[k][j * T.size + i]);
+    const whole = (s: Solid | undefined) => !!s && !s.gone && s.lit! < 0;
+    const ci = Math.round(r.pos.x / T.step + mid);
+    const cj = Math.round(r.pos.z / T.step + mid);
+    const here = at(ci, cj);
+    // it stays on its tile until that has shaken for a while (the best wait the least)
+    const hurry = !here || here.gone || (here.lit! >= 0 && sim.clock - here.lit! > 0.2 + (1 - r.skill) * 0.5);
+    r.wanderT -= dt;
+    const goal = at(Math.round(r.wx / T.step + mid), Math.round(r.wz / T.step + mid));
+    if (hurry && (r.wanderT <= 0 || !goal || goal.gone || goal === here)) {
+      // the next one: a tile nobody has stepped on, with the most like it around; two away
+      // (a jump over a hole) only if it must
+      let best = -Infinity;
+      let bi = ci;
+      let bj = cj;
+      for (let dj = -2; dj <= 2; dj++)
+        for (let di = -2; di <= 2; di++) {
+          if (!di && !dj) continue;
+          const far = Math.max(Math.abs(di), Math.abs(dj)) === 2;
+          if (far && (di % 2 || dj % 2)) continue;
+          if (!whole(at(ci + di, cj + dj))) continue;
+          let score = Math.random() * 2 - (far ? 4 : 0);
+          for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (whole(at(ci + di + a, cj + dj + b))) score++;
+          if (score > best) {
+            best = score;
+            bi = ci + di;
+            bj = cj + dj;
+          }
+        }
+      r.wx = (bi - mid) * T.step;
+      r.wz = (bj - mid) * T.step;
+      r.wanderT = 0.5;
+    }
+    if (hurry) {
+      tx = r.wx;
+      tz = r.wz;
+    } else {
+      tx = here!.pos.x;
+      tz = here!.pos.z;
+      wait = Math.hypot(tx - r.pos.x, tz - r.pos.z) < 0.5;
+    }
+  } else if (mode === 'walls') {
+    // the nearest row of walls still coming, and the nearest lane of it that is not a wall
+    let row = -Infinity;
+    for (const s of sim.solids) if ((s.tag === 'block' || s.tag === 'bar') && s.pos.y > -10 && s.pos.z < r.pos.z - 0.4 && s.pos.z > row) row = s.pos.z;
+    if (row > -Infinity && r.careful) {
+      let best = Infinity;
+      for (const lane of L.lanes!) {
+        let wall = false;
+        let low = false;
+        for (const s of sim.solids) {
+          if (s.pos.y < -10 || Math.abs(s.pos.z - row) > 0.5 || Math.abs(s.pos.x - lane) > 0.5) continue;
+          if (s.tag === 'block') wall = true;
+          else if (s.tag === 'bar') low = true;
+        }
+        const cost = Math.abs(lane - r.pos.x) + (low ? 1.5 : 0);
+        if (!wall && cost < best) {
+          best = cost;
+          r.wx = lane;
+        }
+      }
+    }
+    tx = r.wx + r.lane * 0.5;
+    tz = r.lane * 2.5;
+    wait = Math.hypot(tx - r.pos.x, tz - r.pos.z) < 0.4;
+  } else if (mode === 'arena') {
     // nowhere to go: a walk about the floor, away from its edge
     r.wanderT -= dt;
     const far = Math.hypot(r.pos.x, r.pos.z) > L.arena - 1.6;
@@ -119,7 +194,7 @@ export function botThink(sim: Sim, r: Runner, dt: number) {
       const bz = (_now.z - _was.z) / dt;
       const closing = ((bx - r.vel.x) * gx + (bz - r.vel.z) * gz) / gap;
       const coming = (bx * gx + bz * gz) / gap;
-      if (L.kind === 'survival' && coming > 0.5 && gap < 3.2) {
+      if (mode === 'arena' && coming > 0.5 && gap < 3.2) {
         // on the round floor: run at the beam and over it (near the middle it comes slowly,
         // and a jump on the spot comes down on it)
         const b = Math.hypot(bx, bz) || 1;
@@ -158,7 +233,7 @@ export function botThink(sim: Sim, r: Runner, dt: number) {
   dz /= n;
   r.ix = dx * r.pace;
   r.iz = dz * r.pace;
-  if (r.grounded && L.kind === 'race') {
+  if (r.grounded && (mode === 'path' || mode === 'tiles')) {
     // no floor ahead: a gap to jump
     const gh = groundHeight(sim.solids, r.pos.x + dx * 0.8, r.pos.y, r.pos.z + dz * 0.8);
     if (gh < r.pos.y - 1.3) r.jump = true;

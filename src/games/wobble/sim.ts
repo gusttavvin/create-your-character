@@ -24,7 +24,7 @@ export type Shape = 'box' | 'sphere' | 'cyl';
 /** floor: stood on; wall: in the way; hazard: knocks over when it moves; bumper: bounces; ghost: only seen. */
 export type Role = 'floor' | 'wall' | 'hazard' | 'bumper' | 'ghost';
 /** What the bots know it as. */
-export type Tag = 'bar' | 'pendulum' | 'ball' | 'slider' | 'disc';
+export type Tag = 'bar' | 'pendulum' | 'ball' | 'slider' | 'disc' | 'block';
 export type Look = 'top' | 'plain' | 'stripes' | 'checker' | 'pie' | 'halves';
 
 export interface Solid {
@@ -43,6 +43,12 @@ export interface Solid {
   color: string;
   /** Moves it: `t` never stops, `clock` only runs while the round is being played. */
   move?: (s: Solid, t: number, clock: number) => void;
+  /** A tile that drops: how many seconds after it is first stepped on. */
+  fuse?: number;
+  /** When it was first stepped on (the round's clock), -1 until then. */
+  lit?: number;
+  /** Dropped: nothing stands on it any more. */
+  gone?: boolean;
 }
 
 export function makeSolid(shape: Shape, role: Role, x: number, y: number, z: number, hx: number, hy: number, hz: number, color: string, extra: Partial<Solid> = {}): Solid {
@@ -314,7 +320,10 @@ export class Sim {
   over = false;
   finished = 0;
   limit: number;
+  /** The round called early (the player is through, or out): the clock on the screen keeps its own time. */
+  cut = Infinity;
   readonly solids: Solid[];
+  private readonly tiles: Solid[];
   readonly runners: Runner[];
   /** How many go on to the next round. */
   readonly qualify: number;
@@ -328,11 +337,12 @@ export class Sim {
     private emit: (e: SimEvent, r: Runner | null) => void,
   ) {
     this.solids = level.solids;
+    this.tiles = level.solids.filter((s) => s.fuse !== undefined);
     this.limit = level.limit;
     this.qualify = level.qualify(entrants.length);
     this.runners = entrants.map((e, i) => {
       const at = level.spawn(i, entrants.length);
-      const r = makeRunner(e, at, level.kind === 'survival' ? Math.atan2(-at.x, -at.z) : Math.PI);
+      const r = makeRunner(e, at, level.kind === 'survival' && !level.lanes ? Math.atan2(-at.x, -at.z) : Math.PI);
       r.pace *= level.botPace;
       return r;
     });
@@ -347,6 +357,14 @@ export class Sim {
       s.prevPos.copy(s.pos);
       s.prevQuat.copy(s.quat);
       s.move(s, this.t, this.clock);
+    }
+    for (const s of this.tiles) {
+      if (s.gone) {
+        if (s.pos.y > -80) s.pos.y -= dt * 14;
+      } else if (s.lit! >= 0 && this.clock - s.lit! > s.fuse!) {
+        s.gone = true;
+        s.role = 'ghost';
+      }
     }
     const playing = this.running && !this.over;
     for (const r of this.runners) {
@@ -430,6 +448,15 @@ export class Sim {
     r.groundVel.set(0, 0, 0);
     // (past the finish line nothing knocks them any more: only the floor holds them)
     for (const s of this.solids) if (r.finished ? s.role === 'floor' : s.role !== 'ghost') this.touch(r, s, dt);
+    if (!r.grounded && was && v.y <= 0 && r.state === 'run') {
+      // down a slope the ground falls away a little at every step: kept on it, not hopping down it
+      const under = groundHeight(this.solids, r.pos.x, r.pos.y, r.pos.z);
+      if (r.pos.y - under < 0.3) {
+        r.pos.y = under;
+        v.y = 0;
+        r.grounded = true;
+      }
+    }
     if (r.grounded) {
       r.coyote = 0.1;
       r.dived = false;
@@ -484,6 +511,7 @@ export class Sim {
       r.grounded = true;
       r.ground = s;
       r.groundVel.set(vc.x, 0, vc.z);
+      if (s.fuse !== undefined && s.lit! < 0 && this.running && !this.over) s.lit = this.clock;
       return;
     }
     r.pos.addScaledVector(n, HIT.pen);
@@ -535,21 +563,30 @@ export class Sim {
     }
   }
 
+  /** How high the lava is (a course where it rises), or -Infinity. */
+  get lavaY() {
+    const l = this.level.lava;
+    return l ? l.from + Math.max(0, this.clock - l.wait) * l.speed : -Infinity;
+  }
+
   private rules() {
     const L = this.level;
     const race = L.kind === 'race';
+    const lava = this.lavaY;
+    const kill = Math.max(L.killY, lava - 0.25);
     let alive = 0;
     for (const r of this.runners) {
       if (r.out || r.finished) continue;
       if (race) while (r.cp + 1 < L.checkpoints.length && r.grounded && r.pos.z < L.checkpoints[r.cp + 1].z) r.cp++;
-      if (r.pos.y < L.killY) {
-        if (race) this.respawn(r);
+      if (r.pos.y < kill) {
+        // a race: back to the last checkpoint, unless the lava has taken it too
+        if (race && L.checkpoints[r.cp].y > lava + 0.6) this.respawn(r);
         else {
           r.out = true;
           r.outAt = this.clock;
           this.emit('out', r);
           // (the rest is only watched: not for long)
-          if (r.isPlayer) this.limit = Math.min(this.limit, this.clock + 2.5);
+          if (r.isPlayer) this.cut = Math.min(this.cut, this.clock + 2.5);
           continue;
         }
       } else if (race && r.pos.z < L.finishZ && r.pos.y > L.finishY - 0.6) {
@@ -557,12 +594,13 @@ export class Sim {
         r.place = ++this.finished;
         r.vel.set(0, 0, 0);
         this.emit('finish', r);
-        if (r.isPlayer) this.limit = Math.min(this.limit, this.clock + 8);
+        if (r.isPlayer) this.cut = Math.min(this.cut, this.clock + 8);
         continue;
       }
       alive++;
     }
-    if (race ? this.finished >= this.qualify || this.clock > this.limit : alive <= this.qualify || this.clock > this.limit) this.end();
+    const late = this.clock > Math.min(this.limit, this.cut);
+    if (race ? this.finished >= this.qualify || alive === 0 || late : alive <= this.qualify || late) this.end();
   }
 
   respawn(r: Runner) {
@@ -595,15 +633,26 @@ export class Sim {
 
   private end() {
     this.over = true;
-    const rs = [...this.runners];
-    if (this.level.kind === 'race') {
-      rs.sort((a, b) => this.progress(b) - this.progress(a));
-      rs.forEach((r, i) => (r.qualified = i < this.qualify));
-    } else {
-      // those still standing go on; the others, last out first
-      rs.sort((a, b) => (a.out ? a.outAt : Infinity) - (b.out ? b.outAt : Infinity)).reverse();
-      rs.forEach((r) => (r.qualified = !r.out));
+    const race = this.level.kind === 'race';
+    // best first: those through the finish, those still running by how far they are, and those
+    // out, the last to go out first
+    const rank = (r: Runner) => (r.out ? -1e6 + r.outAt : race ? this.progress(r) : 0);
+    const rs = [...this.runners].sort((a, b) => rank(b) - rank(a));
+    // a race takes its number; a round of last ones standing takes whoever stands (one, in a final)
+    const room = race || this.qualify === 1 ? this.qualify : Infinity;
+    let through = 0;
+    for (const r of rs) {
+      r.qualified = !r.out && through < room;
+      if (r.qualified) through++;
     }
+    // last ones standing: when the last few fell at the same moment and too few are left, the
+    // last to fall go on (or win)
+    if (!race)
+      for (const r of rs)
+        if (through < this.qualify && !r.qualified) {
+          r.qualified = true;
+          through++;
+        }
     this.order = rs;
     this.emit('over', null);
   }
