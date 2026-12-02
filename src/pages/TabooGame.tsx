@@ -5,6 +5,7 @@ import PickList from '../components/PickList';
 import TileArt, { THEME_ART } from '../components/TileArt';
 import { Clock, defaultTeams, isTeams, Teams, teamColor, useCountdown, useStored } from '../games/older/shared';
 import { useCanMake } from '../lib/auth';
+import { useSavedWhere } from '../components/CloudSync';
 import { playBuzz, playClick, playPop, playShuffle, playTada } from '../lib/sounds';
 
 /**
@@ -199,8 +200,9 @@ type Phase = 'ready' | 'playing' | 'over';
 export default function TabooGame() {
   const [teams, setTeams] = useStored(TEAMS, defaultTeams(2), isTeams);
   const [mine, setMine] = useStored(MINE, '', (v): v is string => typeof v === 'string');
-  // (a student's account: only the cards the game comes with, none to write)
+  // (a student or a guest: only the cards the game comes with, none to write)
   const canMake = useCanMake();
+  const where = useSavedWhere();
   const [storedTheme, setTheme] = useStored('funny-games:taboo-theme', 'mix', (v): v is string => typeof v === 'string');
   const theme = !canMake && storedTheme === 'mine' ? 'mix' : storedTheme;
   const [mode, setMode] = useStored<Mode>('funny-games:taboo-mode', 'solo', (v): v is Mode => v === 'solo' || v === 'class');
@@ -393,7 +395,9 @@ export default function TabooGame() {
                   pile.current = [];
                 }}
               />
-              <p className="wheel-hint">Saved on this computer as you type. {mineCards.length} cards.</p>
+              <p className="wheel-hint">
+                Saved {where} as you type. {mineCards.length} cards.
+              </p>
             </div>
           ) : (
             <>

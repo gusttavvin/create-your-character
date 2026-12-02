@@ -6,6 +6,7 @@ import { playClick } from '../lib/sounds';
 import Logo from './Logo';
 import VoicePicker from './VoicePicker';
 import JoinClass from './JoinClass';
+import { CloudBadge, CloudProvider, useCloudSync } from './CloudSync';
 
 function ModeToggle() {
   const { mode, setMode } = usePrefs();
@@ -57,6 +58,9 @@ function UserChip() {
 
 function Shell() {
   const { role, hasBackend } = useAuth();
+  // what a teacher makes is kept in her account; when it has just come down from there, the
+  // page on the screen starts again to show it (its key)
+  const cloud = useCloudSync();
   return (
     <div className="app">
       <header className="topbar">
@@ -78,11 +82,14 @@ function Shell() {
           <SoundToggle />
           <VoicePicker />
           <JoinClass />
+          <CloudBadge state={cloud.state} />
           <UserChip />
         </div>
       </header>
       <main className="page">
-        <Outlet />
+        <CloudProvider value={cloud.state}>
+          <Outlet key={cloud.version} />
+        </CloudProvider>
       </main>
       <footer className="footer">Funny Games · made with ❤ for Teacher Clara's English class</footer>
     </div>

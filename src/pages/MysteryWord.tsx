@@ -369,7 +369,7 @@ export default function MysteryWord() {
             Play
           </button>
         )}
-        {/* (a student's account: only the words the game comes with, none of their own) */}
+        {/* (a student or a guest: only the words the game comes with, none of their own) */}
         {canMake && (
           <button type="button" className="btn btn-ghost" onClick={() => (playClick(), setChoosing(!choosing))}>
             <Icon name={choosing ? 'back' : 'lock'} />

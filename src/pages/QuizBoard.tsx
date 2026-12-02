@@ -6,6 +6,7 @@ import TileArt, { THEME_ART } from '../components/TileArt';
 import { defaultTeams, isTeams, Teams, teamColor, useStored } from '../games/older/shared';
 import { BUILT_IN, isRight, shownAnswer, type Board, type Cell } from '../games/older/quizBoards';
 import { useCanMake } from '../lib/auth';
+import { useSavedWhere } from '../components/CloudSync';
 import { speak } from '../lib/speech';
 import { playBuzz, playClick, playPop, playTada } from '../lib/sounds';
 import { burstConfetti } from '../lib/confetti';
@@ -37,7 +38,7 @@ export default function QuizBoard() {
   const [mine, setMine] = useStored<Board[]>(MINE, [], isBoards);
   const [teams, setTeams] = useStored(TEAMS, defaultTeams(2), isTeams);
   const [mode, setMode] = useStored<Mode>('funny-games:quiz-mode', 'solo', (v): v is Mode => v === 'solo' || v === 'class');
-  // (a student's account: only the boards the game comes with, none to make or change)
+  // (a student or a guest: only the boards the game comes with, none to make or change)
   const canMake = useCanMake();
   const boards = canMake ? [...BUILT_IN, ...mine] : BUILT_IN;
   const [boardId, setBoardId] = useState(BUILT_IN[0].id);
@@ -332,6 +333,7 @@ export default function QuizBoard() {
 
 /** Where Clara writes a board: its name, its categories, and each question with its answer. */
 function BoardEditor({ board, onChange, onDelete }: { board: Board; onChange: (b: Board) => void; onDelete?: () => void }) {
+  const where = useSavedWhere();
   const rows = Math.max(...board.cells.map((c) => c.length));
   const setCell = (c: number, r: number, cell: Partial<Cell>) =>
     onChange({ ...board, cells: board.cells.map((col, i) => (i === c ? col.map((x, j) => (j === r ? { ...x, ...cell } : x)) : col)) });
@@ -373,7 +375,7 @@ function BoardEditor({ board, onChange, onDelete }: { board: Board; onChange: (b
           </button>
         )}
       </div>
-      <p className="wheel-hint">Everything is saved on this computer as you type.</p>
+      <p className="wheel-hint">Everything is saved {where} as you type.</p>
       <div className="quiz-edit-cols">
         {board.categories.map((name, c) => (
           <div key={c} className="quiz-edit-col">

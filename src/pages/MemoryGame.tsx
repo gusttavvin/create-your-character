@@ -97,7 +97,7 @@ function deal(decks: Pack[], deckId: string, pairs: number, mode: Mode): Card[] 
  */
 export default function MemoryGame() {
   // the packs the game ships with, plus anything the teacher wrote in the words page
-  // (a student's account: only the ones it ships with, and no words page)
+  // (a student or a guest: only the ones it ships with, and no words page)
   const canMake = useCanMake();
   const [decks, setDecks] = useState<Pack[]>(() => packsFor(canMake));
   const [deckId, setDeckId] = useState(decks[0].id);

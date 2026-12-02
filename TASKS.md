@@ -3114,3 +3114,62 @@ Gustavo: "quero que tenha como favoritar também".
   sem favoritos; dados de teste apagados depois; `npm run build`.
 - Limitação: os favoritos ficam naquele navegador; a mesma conta em outro computador não os vê
   (para isso seria preciso guardar na conta, no Supabase).
+
+## Só a professora edita; "minha conta voltou ao padrão" (3 de dezembro de 2026)
+
+Gustavo: "eu tenho uma conta, onde eu editei com as imagens que eu quero e aparentemente você
+removeu o que eu fiz e tornou minha conta padrão... volte a minha conta como ela era! e guests
+também não pode editar palavras, igual a de estudante".
+- [x] **Visitante igual a aluno**: `useCanMake()` agora é `role === 'teacher'` (ou sem servidor,
+      quando não existem contas). Visitante não vê ✏️ Words, New board, My cards, My questions,
+      Choose a word nem a roleta, e não vê o que foi criado naquele computador. As páginas que
+      mandam embora quem não pode editar (`/memory/words`, `/wheel`) esperam a conta carregar
+      (`ready`): senão a professora seria mandada embora ao recarregar a página.
+- No `npm run dev`: `?as=guest`, `?as=student` e `?as=teacher`.
+- **O que achei sobre as edições sumidas** (nada foi apagado pelo código):
+  - Tudo o que a professora cria (pacotes e imagens da memória, quadros, cartas, perguntas, lista
+    da roleta) fica guardado **no navegador** onde foi feito (`localStorage`), não na conta. Isso
+    vem de antes das contas existirem ("No sign-in: the words live on the computer she teaches
+    from"). Entrar com a mesma conta em outro navegador ou computador mostra o padrão.
+  - Desde a publicação de 2 de dezembro, uma conta de **aluno** não vê essas edições (ficam
+    guardadas, só escondidas). Conta de professora continua vendo, no navegador onde editou.
+  - No navegador do app Claude não há nenhuma edição guardada (nem no site publicado nem no
+    local); o Chrome do Gustavo não estava conectado, então não pude olhar onde ele editou.
+  - Os únicos dados que apaguei foram os meus de teste, no navegador do app, onde antes não
+    havia nada.
+- [x] **O que a professora cria fica guardado na conta** (Gustavo: "tem que ficar guardado
+      independente do computador, tem que ficar guardado na conta uai e não no computador"):
+      pacotes e imagens da memória, quadros do quiz, cartas do Don't Say It!, perguntas do Would
+      You Rather e a lista da roleta.
+      - `src/lib/cloud.ts`: os jogos continuam lendo e escrevendo o navegador como sempre; isto
+        mantém o navegador e a conta iguais. `syncAtLogin` (quando a professora entra): o que a
+        conta guarda desce para o computador, e o que foi feito ali e ainda não está na conta
+        sobe (é assim que as edições antigas, feitas antes disto, vão para a conta na primeira
+        vez que ela entrar no computador onde editou). `pushChanged` (a cada 1,5 s enquanto ela
+        está na conta): o que mudou sobe, na segunda vez que é visto igual.
+      - Regras: nada nunca toma o lugar de alguma coisa (lista vazia ou os nomes de exemplo da
+        roleta não sobem nem substituem uma lista de verdade); mudou nos dois lugares, ficam os
+        dois (por id de pacote/quadro, por linha de carta/pergunta); apagou tudo num computador,
+        some nos outros; outra professora no mesmo computador vê só o que é dela.
+      - `components/CloudSync.tsx`: roda isso no `Layout`; quando algo desce da conta, a página
+        na tela recomeça para mostrar (`key` no `Outlet`); uma nuvenzinha ao lado do nome diz se
+        está guardado, a caminho, ou "Not saved" (não alcançou a conta: tenta de novo sozinho).
+        Os avisos "saved on this computer" viraram "saved in your account" quando está valendo.
+      - Banco: tabela `teacher_content` (dona, tipo, dados, quando), só a dona lê e escreve; o
+        SQL está no fim de `supabase/schema.sql`. **Precisa ser rodado no Supabase (SQL Editor)**;
+        sem a tabela, o site funciona como antes e a nuvem mostra "Not saved".
+      - Conferido com conta e computador simulados (10 casos): primeira entrada envia as edições
+        antigas; outro computador recebe; edição sobe na segunda olhada; computador vazio não
+        envia nada (nem a lista de exemplo da roleta); conta com lista de exemplo não apaga a
+        lista de verdade; edição sem internet sobe depois; mudança nos dois lugares junta;
+        apagar tudo propaga; outra professora no mesmo computador; conta fora do ar não mexe em
+        nada. Como visitante, no navegador: sem nuvem, jogos normais; `npm run build`.
+      - **Não testado de ponta a ponta**: com uma conta de professora de verdade e a tabela
+        criada (não entro em contas com senha; falta o Gustavo rodar o SQL e entrar).
+      - Limitações: se o envio falhar e outra professora entrar no mesmo computador antes de
+        dar certo, as mudanças não enviadas da primeira se perdem; os favoritos da página
+        inicial continuam só no navegador.
+- Conferido como visitante (sessão real, com servidor): página inicial sem a roleta,
+  `/memory/words` e `/wheel` redirecionando, Quiz sem New board; com `?as=teacher`: página de
+  palavras abre e a roleta aparece; `npm run build`. **Não testado** com uma conta de professora
+  de verdade nesta rodada (a sessão dela no navegador do app tinha sido encerrada).

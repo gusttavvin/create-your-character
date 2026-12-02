@@ -52,8 +52,12 @@ npm run build    # confere os tipos e gera o site
   lateral com busca é `components/PickList.tsx`; os desenhos de cada item ficam em
   `components/TileArt.tsx` e os sinais dos botões em `components/Icon.tsx` (desenhados no traço
   do site: nada de emoji em botão ou lista). O layout é `.memory-layout` no `global.css`.
-- Conta de aluno só joga o que vem com o site: `useCanMake()` em `lib/auth.tsx` esconde tudo de
-  criar/alterar (e a roleta). No `npm run dev`, `?as=student` mostra a página como o aluno vê.
+- Só a conta de professora cria e altera conteúdo: `useCanMake()` em `lib/auth.tsx` esconde de
+  aluno e de visitante tudo de criar/alterar (e a roleta). O que a professora cria fica guardado
+  na conta dela (tabela `teacher_content`), e o navegador é só uma cópia: `lib/cloud.ts` mantém
+  os dois iguais e `components/CloudSync.tsx` roda isso. Uma chave nova de conteúdo de professora
+  precisa entrar em `KEYS` de `lib/cloud.ts`. No `npm run dev`, `?as=student`, `?as=guest` e
+  `?as=teacher` mostram a página como cada um vê.
 - **Wobble Run** (`/wobble-run`, `pages/WobbleRun.tsx`): corrida de obstáculos em 3D,
   eliminatória, contra robôs. O mundo e as regras estão em `src/games/wobble/sim.ts` (física
   própria, sem biblioteca), os mapas em `levels.ts` (oito, um sorteado por rodada: `POOLS`), os robôs em

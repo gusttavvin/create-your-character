@@ -5603,3 +5603,57 @@ button.wyr-side:focus-visible {
 .games-hearts.is-on .btn-icon {
   fill: var(--coral);
 }
+
+/* a little cloud beside the teacher's name: what she made is in her account, on its way, or not */
+.cloud-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 6px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cloud-badge svg {
+  width: 24px;
+  height: 24px;
+  fill: var(--sky-soft);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.cloud-badge .cloud-tick {
+  fill: none;
+  stroke-width: 2.4;
+}
+
+.cloud-badge.is-saved svg {
+  fill: var(--mint);
+}
+
+.cloud-badge.is-saving svg {
+  fill: var(--sun);
+  animation: cloud-wait 0.9s ease-in-out infinite alternate;
+}
+
+.cloud-badge.is-failed {
+  background: var(--rose-soft);
+  padding-right: 10px;
+}
+
+.cloud-badge.is-failed svg {
+  fill: var(--coral);
+}
+
+@keyframes cloud-wait {
+  to {
+    translate: 0 -2px;
+  }
+}

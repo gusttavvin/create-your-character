@@ -219,12 +219,24 @@ export function useAuth() {
 
 /**
  * May this person make and change the games' own content (word packs, quiz boards, cards,
- * questions, a secret word, the wheel's names)? Not with a student's account: a student plays
- * what the site comes with, and nothing made on that computer is shown to them.
+ * questions, a secret word, the wheel's names)? Only with a teacher's account: a student and a
+ * guest play what the site comes with, and nothing made on that computer is shown to them.
+ * (A guest could at first: a student only had to sign out to change the words.) What a teacher
+ * made stays kept on the computer, and is there again when she logs in.
+ *
+ * With no server there are no accounts at all, and everything is as it was.
+ *
+ * While the account is still loading (`ready` is false) nobody is a teacher yet: a page that
+ * sends away whoever may not make things waits for `ready` first.
  */
 export function useCanMake() {
-  const { role } = useAuth();
-  // (while working on it, with no account to hand: ?as=student shows a page as a student sees it)
-  if (import.meta.env.DEV && new URLSearchParams(location.search).get('as') === 'student') return false;
-  return role !== 'student';
+  const { role, hasBackend } = useAuth();
+  // (while working on it, with no account to hand: ?as=student, ?as=guest or ?as=teacher shows
+  // a page as they see it)
+  if (import.meta.env.DEV) {
+    const as = new URLSearchParams(location.search).get('as');
+    if (as === 'student' || as === 'guest') return false;
+    if (as === 'teacher') return true;
+  }
+  return role === 'teacher' || !hasBackend;
 }

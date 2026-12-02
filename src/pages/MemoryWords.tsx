@@ -9,7 +9,7 @@ import { fullSize } from '../games/memory/library';
 import PicturePicker, { type Picked } from '../games/memory/PicturePicker';
 import WordPictures from '../games/memory/WordPictures';
 import { playClick, playPop } from '../lib/sounds';
-import { useCanMake } from '../lib/auth';
+import { useAuth, useCanMake } from '../lib/auth';
 
 const EMPTY_ROW: MemoryItem = { emoji: '', word: '' };
 
@@ -48,8 +48,9 @@ type Choosing = { kind: 'icon' } | { kind: 'card'; row: number };
  * the wheel.
  */
 export default function MemoryWords() {
-  // (not with a student's account: back to the game, which shows them the packs it comes with)
+  // (only with a teacher's account: back to the game, which shows them the packs it comes with)
   const canMake = useCanMake();
+  const { ready } = useAuth();
   const [packs, setPacks] = useState<Pack[]>(allPacks);
   const [editing, setEditing] = useState<CustomPack | null>(null);
   const [choosing, setChoosing] = useState<Choosing | null>(null);
@@ -110,6 +111,8 @@ export default function MemoryWords() {
     playClick();
   };
 
+  // (the account loads a moment after the page: nobody is sent away before it is known)
+  if (!ready) return null;
   if (!canMake) return <Navigate to="/memory" replace />;
 
   if (editing) {

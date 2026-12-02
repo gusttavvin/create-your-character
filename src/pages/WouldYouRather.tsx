@@ -3,6 +3,7 @@ import GameHead from '../games/older/GameHead';
 import { Clock, useCountdown, useStored } from '../games/older/shared';
 import { resultOf, THEMES, TRAITS, type Question, type Trait } from '../games/older/wyrQuestions';
 import { useCanMake } from '../lib/auth';
+import { useSavedWhere } from '../components/CloudSync';
 import { speak } from '../lib/speech';
 import { playClick, playPop, playShuffle, playTada } from '../lib/sounds';
 import { burstConfetti } from '../lib/confetti';
@@ -56,8 +57,9 @@ export default function WouldYouRather() {
   const [mode, setMode] = useStored<Mode>('funny-games:wyr-mode', 'solo', (v): v is Mode => v === 'solo' || v === 'class');
   const [seconds, setSeconds] = useStored('funny-games:wyr-time', 30, (v): v is number => TIMES.includes(v as number));
   const [editing, setEditing] = useState(false);
-  // (a student's account: only the questions the game comes with, none to write)
+  // (a student or a guest: only the questions the game comes with, none to write)
   const canMake = useCanMake();
+  const where = useSavedWhere();
   const mineList = useMemo(() => (canMake ? parse(mine) : []), [mine, canMake]);
 
   const [phase, setPhase] = useState<Phase>('pick');
@@ -190,7 +192,7 @@ export default function WouldYouRather() {
             onChange={(e) => setMine(e.target.value)}
           />
           <p className="wheel-hint">
-            Saved on this computer as you type. {mineList.length} questions. Each one reads “Would you rather <i>first</i> or <i>second</i>?” (Your
+            Saved {where} as you type. {mineList.length} questions. Each one reads “Would you rather <i>first</i> or <i>second</i>?” (Your
             own questions have no personality result.)
           </p>
         </div>

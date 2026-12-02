@@ -246,3 +246,26 @@ $$;
 
 revoke all on function public.join_class(text) from public;
 grant execute on function public.join_class(text) to authenticated;
+
+-- ------------------------------------------------------------ what a teacher makes
+-- The memory game's packs and pictures, her quiz boards, her Don't Say It! cards, her Would
+-- You Rather questions and the wheel's class list are kept in her account, one row for each
+-- kind, whatever computer she is at (they were kept in the browser alone: src/lib/cloud.ts).
+-- Hers alone: nobody else reads or writes them.
+create table if not exists public.teacher_content (
+  owner       uuid not null references auth.users(id) on delete cascade,
+  kind        text not null,
+  data        jsonb,
+  updated_at  timestamptz not null default now(),
+  primary key (owner, kind)
+);
+
+alter table public.teacher_content enable row level security;
+
+drop policy if exists "teachers keep their own content" on public.teacher_content;
+create policy "teachers keep their own content" on public.teacher_content
+  for all to authenticated
+  using (owner = auth.uid())
+  with check (owner = auth.uid());
+
+grant select, insert, update, delete on public.teacher_content to authenticated;

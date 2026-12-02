@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate } from 'react-router-dom';
-import { useCanMake } from '../lib/auth';
+import { useAuth, useCanMake } from '../lib/auth';
+import { WHEEL_SAMPLE } from '../lib/cloud';
+import { useSavedWhere } from '../components/CloudSync';
 import { speak } from '../lib/speech';
 import { playClick, playShuffle, playTada } from '../lib/sounds';
 import { burstConfetti } from '../lib/confetti';
@@ -37,7 +39,7 @@ function readPlace(): { x: number; y: number } {
 
 const SLICE_COLORS = ['#2EC4A6', '#FF6B4A', '#FFC23D', '#B69CE0', '#7FD8C6', '#FF9E7D', '#FFD97A', '#9B7CC9'];
 
-const SAMPLE = ['Ana', 'Beatriz', 'Caio', 'Davi', 'Elisa', 'Felipe', 'Giovana', 'Heitor'];
+const SAMPLE = WHEEL_SAMPLE;
 
 /** How long one spin lasts, in milliseconds. */
 const SPIN_MS = 4200;
@@ -79,10 +81,12 @@ function ease(t: number) {
  * to read it.
  */
 export default function WheelGame() {
-  // (not with a student's account: the wheel is the teacher's, to put her class on; its card is
+  // (only with a teacher's account: the wheel is the teacher's, to put her class on; its card is
   // not on their home page, and here they are sent back there. The list kept on this computer is
   // never shown to them nor changed by them.)
   const canMake = useCanMake();
+  const where = useSavedWhere();
+  const { ready } = useAuth();
   const [names, setNames] = useState<string[]>(readNames);
   const [text, setText] = useState(() => readNames().join('\n'));
   const [angle, setAngle] = useState(0);
@@ -375,6 +379,8 @@ export default function WheelGame() {
     </div>
   );
 
+  // (the account loads a moment after the page: nobody is sent away before it is known)
+  if (!ready) return null;
   if (!canMake) return <Navigate to="/" replace />;
 
   return (
@@ -415,7 +421,7 @@ export default function WheelGame() {
             Take the name off the wheel after it wins
           </label>
           {removeWinner && spent.current && <p className="wheel-hint">{spent.current} leaves the wheel on the next spin.</p>}
-          <p className="wheel-hint">Your class is saved on this computer, so it is here again next lesson.</p>
+          <p className="wheel-hint">Your class is saved {where}, so it is here again next lesson.</p>
         </div>
       </div>
     </div>

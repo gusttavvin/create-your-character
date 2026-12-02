@@ -112,7 +112,7 @@ export default function GamesHome() {
   /** Only the games with a heart. */
   const [hearts, setHearts] = useState(false);
   if (hasBackend && ready && role === 'guest' && !welcomed) return <WelcomePage onDone={() => setWelcomed(true)} />;
-  // (the wheel is the teacher's, to put her class on: a student's account does not see it)
+  // (the wheel is the teacher's, to put her class on: a student or a guest does not see it)
   const games = canMake ? GAMES : GAMES.filter((g) => g.id !== 'wheel');
   // every game together (they were in two groups, the older students' apart), found by typing
   // a name or what it practises, every word typed, and by age
