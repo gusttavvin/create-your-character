@@ -561,9 +561,14 @@ function World({ sim, pad }: { sim: Sim; pad: Pad }) {
   );
 }
 
+/** A canvas sized by its own box, whatever way round it is drawn. */
+const SIZED = { offsetSize: true };
+
 export default function WobbleScene({ sim, pad }: { sim: Sim; pad: Pad }) {
   return (
-    <Canvas className="wobble-canvas" flat dpr={[1, 1.75]} camera={{ fov: 55, near: 0.3, far: 420, position: [0, 6, 14] }}>
+    // (measured as it is laid out, not as it is seen: on a phone held upright the game is drawn a
+    // quarter turn round, and measured as seen the picture came out with its sides swapped)
+    <Canvas className="wobble-canvas" flat dpr={[1, 1.75]} resize={SIZED} camera={{ fov: 55, near: 0.3, far: 420, position: [0, 6, 14] }}>
       <World sim={sim} pad={pad} />
     </Canvas>
   );
@@ -584,7 +589,7 @@ function PreviewOne({ color, hat }: { color: string; hat: number }) {
 
 export function WobblerPreview({ color, hat }: { color: string; hat: number }) {
   return (
-    <Canvas className="wobble-preview" flat dpr={[1, 2]} gl={{ alpha: true }} camera={{ fov: 30, position: [0, 1, 4.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.62, 0)}>
+    <Canvas className="wobble-preview" flat dpr={[1, 2]} resize={SIZED} gl={{ alpha: true }} camera={{ fov: 30, position: [0, 1, 4.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.62, 0)}>
       <ambientLight intensity={1.1} />
       <directionalLight position={[3, 5, 6]} intensity={1.4} />
       <PreviewOne color={color} hat={hat} />

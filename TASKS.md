@@ -3173,3 +3173,38 @@ também não pode editar palavras, igual a de estudante".
   `/memory/words` e `/wheel` redirecionando, Quiz sem New board; com `?as=teacher`: página de
   palavras abre e a roleta aparece; `npm run build`. **Não testado** com uma conta de professora
   de verdade nesta rodada (a sessão dela no navegador do app tinha sido encerrada).
+
+## Wobble Run no celular: tela deitada, aviso de virar e tela cheia (7 de dezembro de 2026)
+
+Gustavo: "Wobble Run, tem que olhar a responsividade no celular, aparecer uma instrução de virar
+a tela e colocar a opção de tela cheia, o jogo tem que ser para tela deitada, quando colocar tela
+cheia ele vira a tela".
+- [x] **Sempre deitado**: a tela do jogo é 16:9 em qualquer aparelho (no celular em pé ela virava
+      3:4, com o jogo espremido).
+- [x] **Aviso** em tela de toque, antes da tela cheia: com o celular em pé, um celular desenhado
+      deitando, "Turn your phone sideways" e o botão **Full screen**; já deitado, "Play in full
+      screen". O menu e o jogo só aparecem em tela cheia (`waiting` em `WobbleRun.tsx`).
+- [x] **Tela cheia que vira o jogo** (`enter` / `leave`): pede a tela cheia do navegador e trava
+      a tela deitada (`screen.orientation.lock('landscape')`), o que o Android deixa. Onde não há
+      uma coisa ou outra (iPhone não tem tela cheia para página nem trava de orientação), o jogo
+      cobre a página (`.is-full`) e, se o aparelho continua em pé, é **desenhado um quarto de
+      volta virado** (`.is-turned`: quem vira é a criança, o celular). O ✕ no canto sai.
+- Como é feito:
+  - Tudo da tela do jogo fica dentro de `.wobble-turn`, que é o que gira (o navegador não deixa
+    girar o próprio elemento em tela cheia). Os tamanhos de dentro são pelo tamanho dele
+    (`cqw`/`cqh`), não da janela, e o menu aperta numa tela baixa (`@container (max-height)`).
+  - Virado, o direcional desvira o caminho do dedo (`turned` no `Stick`), e os canvases 3D são
+    medidos pelo próprio tamanho (`resize={{ offsetSize: true }}`): medidos como aparecem, a
+    imagem saía com os lados trocados.
+- Conferido no navegador com tamanho e toque de celular: em pé, o aviso com o botão inteiro;
+  Full screen cobre a página e desenha o jogo virado (sem tela cheia nativa nem trava, como num
+  iPhone); menu inteiro na tela; partida com imagem sem distorção (canvas 1421×656); direcional
+  virado: para cima anda para a frente, para a direita anda para a direita; JUMP pula; ✕ sai e o
+  aviso volta. Deitado (740×360): "Play in full screen", menu com Play à vista, partida com
+  placar, direcional e JUMP. No computador: sem aviso, botão de tela cheia entra e sai.
+  `npm run build`.
+- **Não testado em aparelho de verdade**: a tela cheia nativa com a tela girando sozinha no
+  Android, e o iPhone (barra do Safari, área do entalhe). O navegador de teste não tem tela
+  cheia nem trava de orientação, então só o caminho "desenhado virado" foi visto funcionando.
+- Limitação: sair da tela cheia no meio de uma partida, no celular, mostra o aviso por cima e a
+  rodada continua correndo por baixo (não há pausa).

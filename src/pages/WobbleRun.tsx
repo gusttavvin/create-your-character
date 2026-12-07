@@ -116,12 +116,14 @@ function useControls(pad: Pad, on: boolean) {
 }
 
 /** The stick for a touch screen: drag from where the thumb lands. */
-function Stick({ onMove }: { onMove: (x: number, z: number) => void }) {
+function Stick({ onMove, turned }: { onMove: (x: number, z: number) => void; turned: boolean }) {
   const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
   const from = useRef({ x: 0, y: 0 });
   const move = (e: ReactPointerEvent) => {
-    const dx = e.clientX - from.current.x;
-    const dy = e.clientY - from.current.y;
+    let dx = e.clientX - from.current.x;
+    let dy = e.clientY - from.current.y;
+    // (the game drawn a quarter turn round, on a phone held upright: down the glass is its right)
+    if (turned) [dx, dy] = [dy, -dx];
     const d = Math.hypot(dx, dy);
     const k = d > 48 ? 48 / d : 1;
     setKnob({ x: dx * k, y: dy * k });
@@ -151,7 +153,7 @@ function Stick({ onMove }: { onMove: (x: number, z: number) => void }) {
 
 /* ------------------------------------------------------------------ one round */
 
-function Round({ id, no, entrants, touch, onDone }: { id: LevelId; no: number; entrants: Entrant[]; touch: boolean; onDone: (r: RoundResult) => void }) {
+function Round({ id, no, entrants, touch, turned, onDone }: { id: LevelId; no: number; entrants: Entrant[]; touch: boolean; turned: boolean; onDone: (r: RoundResult) => void }) {
   const pad = useRef<Pad>({ x: 0, z: 0, jump: false }).current;
   const [phase, setPhase] = useState<'intro' | 'count' | 'play' | 'over'>('intro');
   const [count, setCount] = useState(3);
@@ -287,7 +289,7 @@ function Round({ id, no, entrants, touch, onDone }: { id: LevelId; no: number; e
       {hint && phase === 'play' && <div className="wobble-hint">{hint}</div>}
       {touch && (phase === 'count' || phase === 'play') && (
         <>
-          <Stick onMove={setStick} />
+          <Stick onMove={setStick} turned={turned} />
           <button
             type="button"
             className="wobble-jump"
@@ -306,6 +308,18 @@ function Round({ id, no, entrants, touch, onDone }: { id: LevelId; no: number; e
 
 /* ------------------------------------------------------------------ the page */
 
+/** Is the screen taller than it is wide (a phone held upright)? */
+function useUpright() {
+  const [upright, setUpright] = useState(() => typeof matchMedia !== 'undefined' && matchMedia('(orientation: portrait)').matches);
+  useEffect(() => {
+    const m = matchMedia('(orientation: portrait)');
+    const on = () => setUpright(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return upright;
+}
+
 export default function WobbleRun() {
   const { displayName, role } = useAuth();
   const stage = useRef<HTMLDivElement>(null);
@@ -313,6 +327,13 @@ export default function WobbleRun() {
   const [game, setGame] = useState<{ round: number; maps: LevelId[]; entrants: Entrant[]; run: number } | null>(null);
   const [end, setEnd] = useState<{ won: boolean; round: number; place: number } | null>(null);
   const touch = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches, []);
+  const upright = useUpright();
+  /** The game over the whole screen (the browser's own full screen where there is one). */
+  const [full, setFull] = useState(false);
+  // the game is played sideways. Over the whole screen on a phone held upright, where the phone
+  // would not be turned for it (an iPhone, or one locked upright), the game is drawn a quarter
+  // turn round instead: the child turns the phone, not the picture
+  const turned = full && upright;
 
   useEffect(() => {
     try {
@@ -350,19 +371,79 @@ export default function WobbleRun() {
       speak('You win! You are the champion!');
     } else speak(`You finished ${ordinal(r.place)}. Try again!`);
   };
-  const full = () => {
+  /** The browser's own full screen is on (Esc, or the phone's back, can take it off). */
+  const native = useRef(false);
+  const enter = async () => {
     const el = stage.current;
     if (!el) return;
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void el.requestFullscreen?.().catch(() => {});
+    setFull(true);
+    try {
+      // (an iPhone has no full screen for a page: the game then covers the page itself)
+      await el.requestFullscreen?.({ navigationUI: 'hide' });
+      native.current = document.fullscreenElement === el;
+    } catch {
+      /* not allowed: the game still covers the page */
+    }
+    try {
+      // the screen itself is turned sideways, where a phone lets a page do that (Android)
+      await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape');
+    } catch {
+      /* it does not: the game is drawn turned instead (see `turned`) */
+    }
   };
+  const leave = () => {
+    setFull(false);
+    try {
+      screen.orientation.unlock?.();
+    } catch {
+      /* nothing was locked */
+    }
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    native.current = false;
+  };
+  // the browser's full screen was left by its own way out: the game goes back into the page
+  useEffect(() => {
+    const changed = () => {
+      if (native.current && !document.fullscreenElement) {
+        native.current = false;
+        setFull(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', changed);
+    return () => document.removeEventListener('fullscreenchange', changed);
+  }, []);
+  // over the whole screen, the page under the game does not slide
+  useEffect(() => {
+    if (!full) return;
+    document.documentElement.classList.add('wobble-locked');
+    return () => document.documentElement.classList.remove('wobble-locked');
+  }, [full]);
+  // a touch screen: the game is played over the whole screen, sideways; until then, a card says so
+  const waiting = touch && !full;
 
   return (
     <div className="wobble">
       <GameHead first="Wobble" second="Run" sub="Run, jump and dive through the obstacle course. Don't fall, and grab the crown!" />
-      <div className="wobble-stage" ref={stage}>
-        {game && <Round key={`${game.run}-${game.round}`} id={game.maps[game.round]} no={game.round + 1} entrants={game.entrants} touch={touch} onDone={done} />}
-        {!game && (
+      <div className={`wobble-stage${full ? ' is-full' : ''}${turned ? ' is-turned' : ''}${waiting ? ' is-waiting' : ''}`} ref={stage}>
+        {/* (everything is in this, which is what is drawn turned: the browser does not let its
+            own full screen be turned) */}
+        <div className="wobble-turn">
+        {game && <Round key={`${game.run}-${game.round}`} id={game.maps[game.round]} no={game.round + 1} entrants={game.entrants} touch={touch} turned={turned} onDone={done} />}
+        {waiting && (
+          <div className="wobble-sideways">
+            <svg viewBox="0 0 96 72" aria-hidden>
+              <rect className="wobble-phone" x="34" y="8" width="28" height="56" rx="6" />
+              <path d="M70 20 A30 30 0 0 1 84 44" />
+              <path d="M88 36 L84 46 L75 40" />
+            </svg>
+            <h2>{upright ? 'Turn your phone sideways' : 'Play in full screen'}</h2>
+            <p>{upright ? 'Wobble Run is played with the phone lying down. Full screen turns the game for you.' : 'The game fills the whole screen.'}</p>
+            <button type="button" className="btn btn-fun" onClick={() => void enter()}>
+              Full screen
+            </button>
+          </div>
+        )}
+        {!game && !waiting && (
           <div className="wobble-menu">
             {end ? (
               <>
@@ -402,9 +483,10 @@ export default function WobbleRun() {
             <p className="wobble-how">{touch ? 'Move with the stick · tap JUMP · tap JUMP again in the air to dive' : 'Move: arrow keys or W A S D · Jump: Space · Dive: Space again in the air'}</p>
           </div>
         )}
-        <button type="button" className="wobble-full" onClick={full} title="Full screen" aria-label="Full screen">
-          ⛶
+        <button type="button" className="wobble-full" onClick={() => (full ? leave() : void enter())} title={full ? 'Leave full screen' : 'Full screen'} aria-label={full ? 'Leave full screen' : 'Full screen'}>
+          {full ? '✕' : '⛶'}
         </button>
+        </div>
       </div>
     </div>
   );

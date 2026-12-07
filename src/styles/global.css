@@ -4767,7 +4767,7 @@ button.wyr-side:focus-visible {
   border: 3px solid var(--ink);
   border-radius: var(--wobble-soft);
   font-family: var(--font-display);
-  font-size: clamp(0.8rem, 1.7vw, 1.05rem);
+  font-size: clamp(0.8rem, 1.7cqw, 1.05rem);
   white-space: nowrap;
 }
 
@@ -4799,7 +4799,7 @@ button.wyr-side:focus-visible {
   place-items: center;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(3.5rem, 16vw, 10rem);
+  font-size: clamp(3.5rem, 16cqw, 10rem);
   color: var(--sun);
   -webkit-text-stroke: 6px var(--ink);
   paint-order: stroke fill;
@@ -4808,7 +4808,7 @@ button.wyr-side:focus-visible {
 }
 
 .wobble-banner.is-flash {
-  font-size: clamp(2.2rem, 9vw, 6rem);
+  font-size: clamp(2.2rem, 9cqw, 6rem);
   color: var(--mint);
   animation: wobble-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both, wobble-fade 0.5s 2.6s ease-in both;
 }
@@ -4842,7 +4842,7 @@ button.wyr-side:focus-visible {
   border-radius: var(--wobble-soft);
   box-shadow: 0 4px 0 var(--ink);
   font-family: var(--font-display);
-  font-size: clamp(1rem, 2.6vw, 1.6rem);
+  font-size: clamp(1rem, 2.6cqw, 1.6rem);
   text-align: center;
   pointer-events: none;
   animation: wobble-pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
@@ -4871,7 +4871,7 @@ button.wyr-side:focus-visible {
 .wobble-card h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.8rem, 5vw, 3rem);
+  font-size: clamp(1.8rem, 5cqw, 3rem);
   color: var(--coral);
   -webkit-text-stroke: 3px var(--ink);
   paint-order: stroke fill;
@@ -4879,7 +4879,7 @@ button.wyr-side:focus-visible {
 
 .wobble-card p {
   margin: 0;
-  font-size: clamp(1rem, 2.4vw, 1.35rem);
+  font-size: clamp(1rem, 2.4cqw, 1.35rem);
 }
 
 .wobble-card-round,
@@ -4905,7 +4905,7 @@ button.wyr-side:focus-visible {
   align-items: center;
   /* (taller than a small screen: it starts at the top and scrolls, not cut at both ends) */
   justify-content: safe center;
-  gap: clamp(4px, 1.2vh, 12px);
+  gap: clamp(4px, 1.2cqh, 12px);
   padding: 12px 16px;
   text-align: center;
   background: radial-gradient(circle at 20% 20%, rgba(255, 194, 61, 0.45), transparent 40%), radial-gradient(circle at 85% 80%, rgba(255, 107, 74, 0.3), transparent 42%),
@@ -4917,7 +4917,7 @@ button.wyr-side:focus-visible {
 .wobble-menu h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.3rem, 3.6vw, 2.4rem);
+  font-size: clamp(1.3rem, 3.6cqw, 2.4rem);
   color: #fff;
   -webkit-text-stroke: 3px var(--ink);
   paint-order: stroke fill;
@@ -4925,7 +4925,7 @@ button.wyr-side:focus-visible {
 
 .wobble-menu h2.is-win {
   color: var(--sun);
-  font-size: clamp(1.8rem, 5vw, 3.2rem);
+  font-size: clamp(1.8rem, 5cqw, 3.2rem);
 }
 
 .wobble-menu p {
@@ -4941,8 +4941,8 @@ button.wyr-side:focus-visible {
 }
 
 .wobble-pick-me {
-  width: clamp(110px, 20vh, 190px);
-  height: clamp(120px, 24vh, 220px);
+  width: clamp(110px, 20cqh, 190px);
+  height: clamp(120px, 24cqh, 220px);
 }
 
 .wobble-preview {
@@ -4999,7 +4999,7 @@ button.wyr-side:focus-visible {
 }
 
 .wobble-play {
-  font-size: clamp(1.1rem, 2.6vw, 1.5rem);
+  font-size: clamp(1.1rem, 2.6cqw, 1.5rem);
   padding: 8px 34px;
 }
 
@@ -5051,26 +5051,153 @@ button.wyr-side:focus-visible {
   box-shadow: 0 2px 0 var(--ink);
 }
 
-@media (max-width: 640px) {
-  .wobble-stage {
-    aspect-ratio: 3 / 4;
-    width: 100%;
+/*
+ * On a phone the game is played sideways, over the whole screen.
+ *
+ * Everything on the game's screen is inside .wobble-turn, and is sized by it (cqw and cqh: a
+ * hundredth of its width and height), not by the window: over the whole screen on a phone held
+ * upright, where the phone would not be turned for the page (an iPhone, or one locked upright),
+ * .wobble-turn is drawn a quarter turn round, as wide as the screen is tall. (The browser does
+ * not let its own full-screen thing be turned, so it is this inside it that turns.)
+ */
+.wobble-turn {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+
+/* over the whole screen (the browser's own full screen, or over the page where there is none) */
+.wobble-stage.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-width: 0;
+  aspect-ratio: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.wobble-stage.is-turned .wobble-turn {
+  inset: auto;
+  top: 0;
+  left: 100%;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  transform-origin: top left;
+  rotate: 90deg;
+}
+
+/* (the page under the game does not slide, nor pull down to load again) */
+.wobble-locked,
+.wobble-locked body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* a touch screen, before the game is over the whole screen: turn the phone, and Full screen */
+.wobble-stage.is-waiting {
+  width: 100%;
+  min-height: 330px;
+}
+
+/* (the card has its own Full screen button) */
+.wobble-stage.is-waiting .wobble-full {
+  display: none;
+}
+
+.wobble-sideways {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 6px;
+  padding: 10px 52px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(174, 228, 255, 0.96) 0%, rgba(230, 247, 255, 0.96) 100%);
+  touch-action: auto;
+  overflow: auto;
+}
+
+.wobble-sideways svg {
+  flex: none;
+  width: 84px;
+  height: 63px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* the little phone lies down, again and again */
+.wobble-sideways .wobble-phone {
+  fill: #fff;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wobble-lie 2.4s ease-in-out infinite;
+}
+
+@keyframes wobble-lie {
+  0%,
+  20% {
+    rotate: 0deg;
   }
 
-  /* a phone: everything of the menu on the screen at once, Play included */
+  60%,
+  100% {
+    rotate: 90deg;
+  }
+}
+
+.wobble-sideways h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.15;
+}
+
+.wobble-sideways p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.wobble-sideways .btn {
+  margin-top: 4px;
+}
+
+/* a low screen (a phone lying down): everything of the menu on the screen at once, Play included */
+@container (max-height: 460px) {
+  .wobble-menu {
+    gap: 3px;
+    padding: 6px 56px;
+  }
+
   .wobble-menu h2 {
-    margin: 0 44px;
-    font-size: 1.15rem;
+    font-size: 1.1rem;
     -webkit-text-stroke-width: 2px;
   }
 
+  .wobble-menu p {
+    font-size: 0.85rem;
+  }
+
   .wobble-pick {
-    gap: 6px;
+    gap: 10px;
   }
 
   .wobble-pick-me {
-    width: 84px;
-    height: 100px;
+    width: 92px;
+    height: 104px;
   }
 
   .wobble-swatches button {
@@ -5078,8 +5205,22 @@ button.wyr-side:focus-visible {
     height: 28px;
   }
 
+  .wobble-play {
+    padding: 5px 28px;
+  }
+
   .wobble-how {
     font-size: 0.75rem;
+  }
+
+  .wobble-stick {
+    width: 108px;
+    height: 108px;
+  }
+
+  .wobble-jump {
+    width: 92px;
+    height: 92px;
   }
 }
 
