@@ -11,6 +11,9 @@ const PATHS = {
   back: 'M10 6l-6 6 6 6M4 12h16',
   plus: 'M12 5v14M5 12h14',
   again: 'M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.5 4v4h-4',
+  sound: 'M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9.2a4 4 0 0 1 0 5.6M18 6.5a7.6 7.6 0 0 1 0 11',
+  shirt: 'M8.5 4l3.5 1.8L15.5 4l5 3.7-2.3 3.1-2.2-1.4V20H8V9.4l-2.2 1.4-2.3-3.1z',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

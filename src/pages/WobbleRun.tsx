@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import Icon from '../components/Icon';
 import GameHead from '../games/older/GameHead';
-import WobbleScene, { WobblerPreview, type Pad } from '../games/wobble/Scene';
+import WobbleScene, { type Pad } from '../games/wobble/Scene';
+import { Earnings, PassHome, PassTrack, Wardrobe, WordBonus, useShots } from '../games/wobble/PassUI';
+import { STARS, botWear, drawQuestion, earn, further, levelOf, loadAccount, loadProgress, newThings, saveAccount, saveProgress, type Item, type Look, type Progress, type Question, type Tally } from '../games/wobble/pass';
 import { POOLS, buildLevel, drawRounds, type LevelId } from '../games/wobble/levels';
 import { Sim, type Entrant, type Runner, type SimEvent } from '../games/wobble/sim';
 import { useAuth } from '../lib/auth';
@@ -17,32 +20,23 @@ import { speak } from '../lib/speech';
  * rest: choosing a wobbler, the keys and the touch stick, the countdown, what is on the screen
  * during a round (all in English, and said aloud: it is a listening game too) and going from
  * one round to the next.
+ *
+ * Playing earns stars for the Wobble Pass, which opens things to wear, each with its English
+ * name; there are missions, and a word to name after every round (games/wobble/pass.ts, drawn
+ * by games/wobble/PassUI.tsx).
  */
 const PLAYERS = 16;
 const ROUNDS = POOLS.length;
-const COLORS = ['#ff6b4a', '#ffc23d', '#2ec4a6', '#4fc3ff', '#b69ce0', '#ff8fc7', '#7ed957', '#ff8a2a'];
-const BOT_COLORS = [...COLORS, '#f2545b', '#3d9be9', '#f7a9d0', '#8bd3c7', '#c9b037', '#9b6fd6', '#59c36a', '#ffb07c'];
-const HATS = ['None', 'Antenna', 'Cap', 'Tuft', 'Band'];
+const BOT_COLORS = ['#ff6b4a', '#ffc23d', '#2ec4a6', '#4fc3ff', '#b69ce0', '#ff8fc7', '#7ed957', '#ff8a2a', '#f2545b', '#3d9be9', '#f7a9d0', '#8bd3c7', '#c9b037', '#9b6fd6', '#59c36a', '#ffb07c'];
 const NAMES = ['Max', 'Lily', 'Sam', 'Zoe', 'Ben', 'Mia', 'Leo', 'Ana', 'Tom', 'Eva', 'Dan', 'Ivy', 'Rex', 'Kim', 'Jay'];
-const LOOK_KEY = 'wobble-look';
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 
-function savedLook(): { color: string; hat: number } {
-  try {
-    const l = JSON.parse(localStorage.getItem(LOOK_KEY) ?? '');
-    if (COLORS.includes(l.color) && l.hat >= 0 && l.hat < HATS.length) return l;
-  } catch {
-    /* nothing kept yet */
-  }
-  return { color: COLORS[0], hat: 1 };
-}
-
-function entrantsFor(name: string, color: string, hat: number): Entrant[] {
+function entrantsFor(name: string, look: Look): Entrant[] {
   const names = [...NAMES].sort(() => Math.random() - 0.5);
-  const you: Entrant = { id: 0, name, color, hat, isPlayer: true, skill: 1 };
+  const you: Entrant = { id: 0, name, color: look.color, wear: { hat: look.hat, face: look.face, body: look.body }, isPlayer: true, skill: 1 };
   const bots = Array.from({ length: PLAYERS - 1 }, (_, i): Entrant => {
-    return { id: i + 1, name: names[i], color: BOT_COLORS[(i + 1 + Math.floor(Math.random() * 3)) % BOT_COLORS.length], hat: Math.floor(Math.random() * HATS.length), isPlayer: false, skill: 0.5 + Math.random() * 0.42 };
+    return { id: i + 1, name: names[i], color: BOT_COLORS[(i + 1 + Math.floor(Math.random() * 3)) % BOT_COLORS.length], wear: botWear(), isPlayer: false, skill: 0.5 + Math.random() * 0.42 };
   });
   return [you, ...bots];
 }
@@ -153,7 +147,7 @@ function Stick({ onMove, turned }: { onMove: (x: number, z: number) => void; tur
 
 /* ------------------------------------------------------------------ one round */
 
-function Round({ id, no, entrants, touch, turned, onDone }: { id: LevelId; no: number; entrants: Entrant[]; touch: boolean; turned: boolean; onDone: (r: RoundResult) => void }) {
+function Round({ id, no, entrants, touch, turned, onCount, onDone }: { id: LevelId; no: number; entrants: Entrant[]; touch: boolean; turned: boolean; onCount: (what: 'jump' | 'dive') => void; onDone: (r: RoundResult) => void }) {
   const pad = useRef<Pad>({ x: 0, z: 0, jump: false }).current;
   const [phase, setPhase] = useState<'intro' | 'count' | 'play' | 'over'>('intro');
   const [count, setCount] = useState(3);
@@ -171,6 +165,7 @@ function Round({ id, no, entrants, touch, turned, onDone }: { id: LevelId; no: n
       return;
     }
     if (!r?.isPlayer) return;
+    if (e === 'jump' || e === 'dive') onCount(e);
     if (e === 'jump' || e === 'bounce') playPop();
     else if (e === 'hit' || e === 'fall') playBuzz();
     else if (e === 'finish') {
@@ -320,12 +315,39 @@ function useUpright() {
   return upright;
 }
 
+/** How a game ended, and what it brought. */
+interface End {
+  won: boolean;
+  round: number;
+  place: number;
+  stars: number;
+  missions: string[];
+  things: Item[];
+}
+
+/** What this player has, as the browser keeps it (while working on it, ?stars=40 gives that many). */
+function opened(owner: string): Progress {
+  const p = loadProgress(owner);
+  const stars = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('stars')) : 0;
+  return stars > 0 ? { ...p, stars } : p;
+}
+
 export default function WobbleRun() {
-  const { displayName, role } = useAuth();
+  const { displayName, role, user } = useAuth();
+  const userId = user?.id;
+  const owner = userId ?? 'guest';
   const stage = useRef<HTMLDivElement>(null);
-  const [look, setLook] = useState(savedLook);
+  /** What the player has: the stars, the wobbler's look and the missions (pass.ts). */
+  const [prog, setProg] = useState(() => opened(owner));
+  /** (the same, for what happens later than the picture on the screen: a round's end, an answer) */
+  const P = useRef(prog);
+  const [view, setView] = useState<'home' | 'wardrobe' | 'pass'>('home');
   const [game, setGame] = useState<{ round: number; maps: LevelId[]; entrants: Entrant[]; run: number } | null>(null);
-  const [end, setEnd] = useState<{ won: boolean; round: number; place: number } | null>(null);
+  /** The word to name after a round, and the round's result waiting for the answer. */
+  const [bonus, setBonus] = useState<{ q: Question; result: RoundResult } | null>(null);
+  const [end, setEnd] = useState<End | null>(null);
+  /** This game so far: the jumps and dives of the round being played, what the game has earned, the words asked. */
+  const run = useRef({ tally: {} as Tally, stars: 0, missions: [] as string[], asked: [] as string[] });
   const touch = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches, []);
   const upright = useUpright();
   /** The game over the whole screen (the browser's own full screen where there is one). */
@@ -334,18 +356,59 @@ export default function WobbleRun() {
   // would not be turned for it (an iPhone, or one locked upright), the game is drawn a quarter
   // turn round instead: the child turns the phone, not the picture
   const turned = full && upright;
+  const [shots, booth] = useShots(!game);
 
+  /** What the player has changed: kept in the browser at once, and in the account a moment later. */
+  const saving = useRef(0);
+  const commit = useCallback(
+    (next: Progress) => {
+      P.current = next;
+      setProg(next);
+      saveProgress(owner, next);
+      if (!userId) return;
+      window.clearTimeout(saving.current);
+      saving.current = window.setTimeout(() => void saveAccount(userId, P.current), 1500);
+    },
+    [owner, userId],
+  );
+
+  // another player signed in (or out): theirs. With an account, the copy that is further on of
+  // the browser's and the account's is the one that counts, and both are made the same
   useEffect(() => {
-    try {
-      localStorage.setItem(LOOK_KEY, JSON.stringify(look));
-    } catch {
-      /* not kept */
-    }
-  }, [look]);
+    const mine = opened(owner);
+    P.current = mine;
+    setProg(mine);
+    if (!userId) return;
+    let live = true;
+    void loadAccount(userId).then((kept) => {
+      if (!live) return;
+      const now = P.current;
+      if (kept && further(now, kept) === kept) {
+        P.current = kept;
+        setProg(kept);
+        saveProgress(owner, kept);
+      } else if (now.stars > 0 || now.at > 0) void saveAccount(userId, now);
+    });
+    return () => {
+      live = false;
+    };
+  }, [owner, userId]);
+
+  const setLook = (look: Look) => commit({ ...P.current, look, at: Date.now() });
+  /** Stars and counts for the missions, added to what the player has and to this game's sum. */
+  const gain = (stars: number, tally: Tally) => {
+    const { now, earned } = earn(P.current, stars, tally);
+    run.current.stars += earned.stars;
+    run.current.missions.push(...earned.missions.map((m) => m.text));
+    commit(now);
+  };
 
   const start = () => {
     setEnd(null);
-    const all = entrantsFor(role === 'guest' ? 'You' : displayName, look.color, look.hat);
+    setBonus(null);
+    setView('home');
+    run.current = { tally: {}, stars: 0, missions: [], asked: [] };
+    const all = entrantsFor(role === 'guest' ? 'You' : displayName, P.current.look);
     // a map drawn for each round
     const maps = drawRounds();
     // (while working on it: ?round=2 or ?round=3 starts at that round, with as many as reach
@@ -356,20 +419,49 @@ export default function WobbleRun() {
     if (map && POOLS[from].includes(map)) maps[from] = map;
     setGame((g) => ({ round: from, maps, entrants: all.slice(0, [PLAYERS, 10, 5][from]), run: (g?.run ?? 0) + 1 }));
   };
+  // a round is over: its stars, what it counts for the missions, and a word to name
   const done = (r: RoundResult) => {
     if (!game) return;
+    const last = game.round === ROUNDS - 1;
+    const won = r.through && last;
+    const tally: Tally = {
+      ...run.current.tally,
+      qualify: r.through ? 1 : 0,
+      top3: r.through && r.place <= 3 ? 1 : 0,
+      final: r.through && game.round === ROUNDS - 2 ? 1 : 0,
+      win: won ? 1 : 0,
+      play: !r.through || last ? 1 : 0,
+    };
+    run.current.tally = {};
+    gain(won ? STARS.win : r.through ? STARS.through : STARS.out, tally);
+    const q = drawQuestion(run.current.asked);
+    run.current.asked.push(q.id);
+    setBonus({ q, result: r });
+  };
+  // the word is answered: on to the next round, or the game is over
+  const answered = (right: boolean) => {
+    if (!game || !bonus) return;
+    const r = bonus.result;
+    setBonus(null);
+    if (right) gain(STARS.word, { word: 1 });
     const last = game.round === ROUNDS - 1;
     if (r.through && !last) {
       setGame({ ...game, round: game.round + 1, entrants: r.qualified });
       return;
     }
-    setEnd({ won: r.through && last, round: game.round + 1, place: r.place });
+    const won = r.through && last;
+    // what the pass has opened since the player was last told
+    const things = newThings(P.current);
+    if (things.length) commit({ ...P.current, told: levelOf(P.current.stars) });
+    const stars = run.current.stars;
+    setEnd({ won, round: game.round + 1, place: r.place, stars, missions: run.current.missions, things });
     setGame(null);
-    if (r.through && last) {
+    const more = `You earned ${stars} stars.${things.length ? ` New: ${things.slice(-3).map((t) => t.a).join(' and ')}!` : ''}`;
+    if (won) {
       playTada();
       burstConfetti(220);
-      speak('You win! You are the champion!');
-    } else speak(`You finished ${ordinal(r.place)}. Try again!`);
+      speak(`You win! You are the champion! ${more}`);
+    } else speak(`You finished ${ordinal(r.place)}. ${more}`);
   };
   /** The browser's own full screen is on (Esc, or the phone's back, can take it off). */
   const native = useRef(false);
@@ -420,6 +512,7 @@ export default function WobbleRun() {
   }, [full]);
   // a touch screen: the game is played over the whole screen, sideways; until then, a card says so
   const waiting = touch && !full;
+  const menu = !game && !waiting;
 
   return (
     <div className="wobble">
@@ -428,64 +521,74 @@ export default function WobbleRun() {
         {/* (everything is in this, which is what is drawn turned: the browser does not let its
             own full screen be turned) */}
         <div className="wobble-turn">
-        {game && <Round key={`${game.run}-${game.round}`} id={game.maps[game.round]} no={game.round + 1} entrants={game.entrants} touch={touch} turned={turned} onDone={done} />}
-        {waiting && (
-          <div className="wobble-sideways">
-            <svg viewBox="0 0 96 72" aria-hidden>
-              <rect className="wobble-phone" x="34" y="8" width="28" height="56" rx="6" />
-              <path d="M70 20 A30 30 0 0 1 84 44" />
-              <path d="M88 36 L84 46 L75 40" />
-            </svg>
-            <h2>{upright ? 'Turn your phone sideways' : 'Play in full screen'}</h2>
-            <p>{upright ? 'Wobble Run is played with the phone lying down. Full screen turns the game for you.' : 'The game fills the whole screen.'}</p>
-            <button type="button" className="btn btn-fun" onClick={() => void enter()}>
-              Full screen
-            </button>
-          </div>
-        )}
-        {!game && !waiting && (
-          <div className="wobble-menu">
-            {end ? (
-              <>
-                <h2 className={end.won ? 'is-win' : ''}>{end.won ? '👑 You win!' : end.round === ROUNDS ? `${ordinal(end.place)} place!` : 'Eliminated!'}</h2>
-                <p>{end.won ? 'The crown is yours. You are the champion!' : end.round === ROUNDS ? 'The crown got away. So close!' : `You finished ${ordinal(end.place)} in round ${end.round}. Try again!`}</p>
-              </>
-            ) : (
-              <>
-                <h2>16 wobblers · 3 rounds · 1 crown</h2>
-                <p>Choose your wobbler and run!</p>
-              </>
-            )}
-            <div className="wobble-pick">
-              <div className="wobble-pick-me">
-                <WobblerPreview color={look.color} hat={look.hat} />
-              </div>
-              <div className="wobble-pick-rows">
-                <span className="wobble-label">Colour</span>
-                <div className="wobble-swatches">
-                  {COLORS.map((c) => (
-                    <button key={c} type="button" className={c === look.color ? 'is-on' : ''} style={{ background: c }} aria-label={`Colour ${c}`} onClick={() => setLook({ ...look, color: c })} />
-                  ))}
-                </div>
-                <span className="wobble-label">Hat</span>
-                <div className="wobble-hats">
-                  {HATS.map((h, i) => (
-                    <button key={h} type="button" className={i === look.hat ? 'is-on' : ''} onClick={() => setLook({ ...look, hat: i })}>
-                      {h}
-                    </button>
-                  ))}
-                </div>
-              </div>
+          {game && !bonus && (
+            <Round
+              key={`${game.run}-${game.round}`}
+              id={game.maps[game.round]}
+              no={game.round + 1}
+              entrants={game.entrants}
+              touch={touch}
+              turned={turned}
+              onCount={(what) => {
+                run.current.tally[what] = (run.current.tally[what] ?? 0) + 1;
+              }}
+              onDone={done}
+            />
+          )}
+          {game && bonus && !waiting && <WordBonus key={bonus.q.id} q={bonus.q} onDone={answered} />}
+          {waiting && (
+            <div className="wobble-sideways">
+              <svg viewBox="0 0 96 72" aria-hidden>
+                <rect className="wobble-phone" x="34" y="8" width="28" height="56" rx="6" />
+                <path d="M70 20 A30 30 0 0 1 84 44" />
+                <path d="M88 36 L84 46 L75 40" />
+              </svg>
+              <h2>{upright ? 'Turn your phone sideways' : 'Play in full screen'}</h2>
+              <p>{upright ? 'Wobble Run is played with the phone lying down. Full screen turns the game for you.' : 'The game fills the whole screen.'}</p>
+              <button type="button" className="btn btn-fun" onClick={() => void enter()}>
+                Full screen
+              </button>
             </div>
-            <button type="button" className="btn btn-fun wobble-play" onClick={start}>
-              {end ? '↻ Play again' : '▶ Play'}
-            </button>
-            <p className="wobble-how">{touch ? 'Move with the stick · tap JUMP · tap JUMP again in the air to dive' : 'Move: arrow keys or W A S D · Jump: Space · Dive: Space again in the air'}</p>
-          </div>
-        )}
-        <button type="button" className="wobble-full" onClick={() => (full ? leave() : void enter())} title={full ? 'Leave full screen' : 'Full screen'} aria-label={full ? 'Leave full screen' : 'Full screen'}>
-          {full ? '✕' : '⛶'}
-        </button>
+          )}
+          {menu && view === 'wardrobe' && <Wardrobe prog={prog} shots={shots} onLook={setLook} onBack={() => setView('home')} />}
+          {menu && view === 'pass' && <PassTrack prog={prog} shots={shots} onBack={() => setView('home')} />}
+          {menu && view === 'home' && (
+            <div className={`wobble-menu${end ? ' is-end' : ''}`}>
+              {end ? (
+                <>
+                  <h2 className={end.won ? 'is-win' : ''}>{end.won ? 'You win!' : end.round === ROUNDS ? `${ordinal(end.place)} place!` : 'Eliminated!'}</h2>
+                  <p>{end.won ? 'The crown is yours. You are the champion!' : end.round === ROUNDS ? 'The crown got away. So close!' : `You finished ${ordinal(end.place)} in round ${end.round}. Try again!`}</p>
+                  <Earnings
+                    stars={end.stars}
+                    missions={end.missions}
+                    things={end.things}
+                    level={levelOf(prog.stars)}
+                    shots={shots}
+                    wearingNow={prog.look}
+                    onWear={(item) => {
+                      setLook({ ...P.current.look, [item.slot]: item.id });
+                      speak(item.name);
+                    }}
+                  />
+                </>
+              ) : (
+                <>
+                  <h2>16 wobblers · 3 rounds · 1 crown</h2>
+                  <p>Play, earn stars and open new things to wear!</p>
+                </>
+              )}
+              <PassHome prog={prog} shots={shots} onOpen={setView} />
+              <button type="button" className="btn btn-fun wobble-play" onClick={start}>
+                <Icon name={end ? 'again' : 'play'} />
+                {end ? 'Play again' : 'Play'}
+              </button>
+              <p className="wobble-how">{touch ? 'Move with the stick · tap JUMP · tap JUMP again in the air to dive' : 'Move: arrow keys or W A S D · Jump: Space · Dive: Space again in the air'}</p>
+            </div>
+          )}
+          {booth}
+          <button type="button" className="wobble-full" onClick={() => (full ? leave() : void enter())} title={full ? 'Leave full screen' : 'Full screen'} aria-label={full ? 'Leave full screen' : 'Full screen'}>
+            {full ? '✕' : '⛶'}
+          </button>
         </div>
       </div>
     </div>

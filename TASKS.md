@@ -3208,3 +3208,54 @@ cheia ele vira a tela".
   cheia nem trava de orientação, então só o caminho "desenhado virado" foi visto funcionando.
 - Limitação: sair da tela cheia no meio de uma partida, no celular, mostra o aviso por cima e a
   rodada continua correndo por baixo (não há pausa).
+
+## Wobble Run: passe de roupas, missões e palavra depois da rodada (7 de dezembro de 2026)
+
+Gustavo: "quero que cria mais coisas do stumble guys, o passe de roupas, as coisas que tem lá
+incentivando o ensino ao inglês". Nada é comprado: tudo se ganha jogando e sabendo as palavras.
+- [x] **Estrelas**: rodada perdida 2, classificado 4, coroa 12, palavra certa 2, mais as missões
+      (`STARS` em `src/games/wobble/pass.ts`).
+- [x] **Wobble Pass**: 21 níveis (192 estrelas no total; o primeiro custa 2, então a primeira
+      partida já abre o chapéu de festa). Cada nível abre uma roupa com o nome em inglês, dito em
+      voz alta: party hat, glasses, scarf, bunny ears, red nose, backpack, cowboy hat, moustache,
+      bow tie, chef hat, sunglasses, cape, cat ears, tail, wizard hat, eye patch, pirate hat,
+      wings, top hat, headphones, crown. A tela do passe mostra os 21 de uma vez (7 × 3).
+- [x] **Guarda-roupa** (Wardrobe): abas Colour / Head / Face / Body, cada peça com a foto dela e o
+      nome; as fechadas mostram o nível. Embaixo, a frase para ler e ouvir: "My wobbler is red.
+      It is wearing a party hat and a backpack." Com uma peça das costas, o boneco vira de costas.
+- [x] **Missões**: três por vez, ordens em inglês com o verbo na frente (Jump 20 times, Dive 6
+      times, Qualify 2 times, Get 3 words right, Reach the final round, Win the crown...), treze
+      no rodízio; tocar numa lê em voz alta. Completou, ganha as estrelas e entra a próxima.
+- [x] **Word bonus** depois de cada rodada (ganhando ou perdendo): uma pergunta com três
+      respostas, de quatro tipos: "What is it?" (desenho), "What colour is this wobbler?",
+      "What is this wobbler wearing?" e "Listen and tap the picture". A resposta certa é sempre
+      dita ("Yes! It's a lion."), acertando ou não.
+- [x] **Fim da partida**: estrelas ganhas, missões completadas e o que o passe abriu, com um
+      toque para vestir.
+- [x] Os robôs também usam as roupas (inclusive as que o jogador ainda não tem).
+- Como é feito:
+  - `pass.ts`: roupas, níveis, missões, perguntas e o que fica guardado (`Progress`), em
+    `funny-games:wobble-pass:<id da conta | guest>`; a cor e o chapéu antigos (`wobble-look`)
+    são aproveitados. Com conta, uma cópia vai para a tabela `teacher_content` (linha
+    `wobble-pass` do próprio usuário; `lib/cloud.ts` não mexe nesse tipo) e vale a cópia mais
+    adiantada (`further`).
+  - `Outfit.tsx`: as peças em 3D, de formas simples, no sistema do boneco. `Entrant.hat` (número)
+    virou `Entrant.wear` (`{ hat, face, body }`).
+  - As fotos das peças são tiradas das próprias formas 3D, uma vez por visita, num canvas pequeno
+    fora da vista (`OutfitBooth` em `Scene.tsx`, `useShots` em `PassUI.tsx`); só no menu, nunca
+    durante a rodada.
+  - `PassUI.tsx`: telas (início, guarda-roupa, passe, word bonus, ganhos). `WobbleRun.tsx` conta
+    pulos e mergulhos da rodada (`onCount`) e soma tudo em `gain`.
+  - No `npm run dev`, `?stars=60` abre com essas estrelas (e fica guardado no navegador).
+- Conferido no navegador: menu, passe e guarda-roupa no computador, no celular deitado (740×360,
+  tudo na tela sem rolar) e em pé virado; vestir peças (fica guardado); uma partida com rodada
+  classificada + palavra certa (+6) e rodada perdida + palavra errada (+2), tela final com as
+  estrelas e o nível novo; as 21 fotos; regras testadas à parte (níveis, missões que completam e
+  rodam, leitura de dado estragado, migração do visual antigo, 400 perguntas válidas).
+  `npm run build`.
+- **Não testado**: a cópia na conta (não entrei em conta nenhuma; depende do SQL da tabela
+  `teacher_content` já ter sido rodado no Supabase; sem ele o passe fica só no navegador, sem
+  erro na tela). Ninguém jogou partidas inteiras com a mão depois da mudança: o ritmo das
+  estrelas (umas 25 partidas para o passe todo) é conta, não medida.
+- Limitações: o convidado tem o passe só naquele navegador; subir de nível no meio da partida só
+  é avisado no fim dela; as perguntas usam 12 desenhos, 10 cores e as 25 roupas.

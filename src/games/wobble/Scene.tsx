@@ -1,8 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { STEP, makeRunner, type Runner, type Sim, type Solid } from './sim';
 import type { Built, Prop } from './levels';
+import { BodyWear, FaceWear, Hat } from './Outfit';
+import { BEHIND, type Item, type Wear } from './pass';
 
 /**
  * Wobble Run drawn: the course, the runners, the sky and water, and the camera behind the
@@ -414,42 +416,9 @@ export function Wobbler({ r, you }: { r: Runner; you?: boolean }) {
                 </mesh>
               </group>
             ))}
-            {r.hat === 1 && (
-              <group position-y={1.22}>
-                <mesh position-y={0.12}>
-                  <cylinderGeometry args={[0.02, 0.02, 0.26, 8]} />
-                  <meshStandardMaterial color={INK} />
-                </mesh>
-                <mesh position-y={0.28}>
-                  <sphereGeometry args={[0.08, 12, 10]} />
-                  <meshStandardMaterial color="#ffc23d" roughness={0.5} />
-                </mesh>
-              </group>
-            )}
-            {r.hat === 2 && (
-              <group position-y={1.08}>
-                <mesh>
-                  <sphereGeometry args={[0.36, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-                  <meshStandardMaterial color={dark} roughness={0.8} />
-                </mesh>
-                <mesh position={[0, 0.02, 0.32]} scale={[1, 0.2, 1]}>
-                  <sphereGeometry args={[0.2, 14, 8]} />
-                  <meshStandardMaterial color={dark} roughness={0.8} />
-                </mesh>
-              </group>
-            )}
-            {r.hat === 3 && (
-              <mesh position-y={1.33} rotation-z={0.25}>
-                <coneGeometry args={[0.12, 0.32, 10]} />
-                <meshStandardMaterial color={belly} roughness={0.8} />
-              </mesh>
-            )}
-            {r.hat === 4 && (
-              <mesh position-y={1.08} rotation-x={Math.PI / 2}>
-                <torusGeometry args={[0.36, 0.05, 8, 24]} />
-                <meshStandardMaterial color="#ffffff" roughness={0.8} />
-              </mesh>
-            )}
+            <Hat id={r.wear.hat} dark={dark} belly={belly} />
+            <FaceWear id={r.wear.face} />
+            <BodyWear id={r.wear.body} dark={dark} belly={belly} />
           </group>
         </group>
         {you && (
@@ -574,25 +543,83 @@ export default function WobbleScene({ sim, pad }: { sim: Sim; pad: Pad }) {
   );
 }
 
-/** One wobbler turning on the spot, for choosing a colour. */
-function PreviewOne({ color, hat }: { color: string; hat: number }) {
+/** One wobbler turning on the spot, to see how it looks (its back, for what is worn there). */
+function PreviewOne({ color, wear, back }: { color: string; wear: Wear; back?: boolean }) {
   const r = useMemo(() => {
-    const one = makeRunner({ id: 0, name: '', color, hat, isPlayer: false, skill: 1 }, new THREE.Vector3(0, 0, 0), 0);
+    const one = makeRunner({ id: 0, name: '', color, wear, isPlayer: false, skill: 1 }, new THREE.Vector3(0, 0, 0), 0);
     one.grounded = true;
     return one;
-  }, [color, hat]);
-  useFrame(({ clock }) => {
-    r.heading = Math.sin(clock.elapsedTime * 1.2) * 0.7;
+  }, [color, wear]);
+  const turn = useRef(0);
+  useFrame(({ clock }, dt) => {
+    turn.current += ((back ? Math.PI : 0) - turn.current) * Math.min(1, dt * 6);
+    r.heading = turn.current + Math.sin(clock.elapsedTime * 1.2) * 0.7;
   });
   return <Wobbler r={r} />;
 }
 
-export function WobblerPreview({ color, hat }: { color: string; hat: number }) {
+export function WobblerPreview({ color, wear, back }: { color: string; wear: Wear; back?: boolean }) {
   return (
-    <Canvas className="wobble-preview" flat dpr={[1, 2]} resize={SIZED} gl={{ alpha: true }} camera={{ fov: 30, position: [0, 1, 4.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.62, 0)}>
+    <Canvas className="wobble-preview" flat dpr={[1, 2]} resize={SIZED} gl={{ alpha: true }} camera={{ fov: 30, position: [0, 1.1, 4.1] }} onCreated={({ camera }) => camera.lookAt(0, 0.8, 0)}>
       <ambientLight intensity={1.1} />
       <directionalLight position={[3, 5, 6]} intensity={1.4} />
-      <PreviewOne color={color} hat={hat} />
+      <directionalLight position={[-3, 4, -6]} intensity={0.5} />
+      <PreviewOne color={color} wear={wear} back={back} />
+    </Canvas>
+  );
+}
+
+/* ------------------------------------------------------------------ pictures of what is worn */
+
+/** Where the camera stands for the picture of a thing: x, y, z, and the height it looks at. */
+const SHOTS = {
+  hat: [0.9, 1.6, 2.7, 1.32],
+  face: [0.45, 1, 1.9, 0.9],
+  body: [0.6, 0.9, 2.2, 0.62],
+  behind: [1.25, 1.05, -2.3, 0.66],
+} as const;
+
+/** A wobbler wearing each thing in turn, and a picture taken of each. */
+function Shooter({ things, onShot }: { things: Item[]; onShot: (id: string, picture: string) => void }) {
+  const [i, setI] = useState(0);
+  const ready = useRef(-1);
+  const thing = things[i];
+  const r = useMemo(() => {
+    if (!thing) return null;
+    const one = makeRunner({ id: 0, name: '', color: '#4fc3ff', wear: { hat: '', face: '', body: '', [thing.slot]: thing.id }, isPlayer: false, skill: 1 }, new THREE.Vector3(0, 0, 0), 0);
+    one.grounded = true;
+    // (no shadow under it in the picture)
+    one.shadowY = -1000;
+    return one;
+  }, [thing]);
+  // (this one's shapes are in the scene from here on: the next frame is its picture)
+  useLayoutEffect(() => {
+    ready.current = i;
+  }, [i]);
+  useFrame(({ gl, scene, camera }) => {
+    if (!thing || ready.current !== i) return;
+    ready.current = -1;
+    const [x, y, z, at] = SHOTS[BEHIND.includes(thing.id) ? 'behind' : thing.slot];
+    camera.position.set(x, y, z);
+    camera.lookAt(0, at, 0);
+    gl.render(scene, camera);
+    onShot(thing.id, gl.domElement.toDataURL('image/png'));
+    setI(i + 1);
+  }, 1);
+  return r && thing ? <Wobbler key={thing.id} r={r} /> : null;
+}
+
+/**
+ * The pictures of the things to wear, for the wardrobe and the pass: taken once, out of sight,
+ * of the very shapes the game draws (one small canvas, one thing after another).
+ */
+export function OutfitBooth({ things, onShot }: { things: Item[]; onShot: (id: string, picture: string) => void }) {
+  return (
+    <Canvas className="wobble-booth" flat dpr={1.5} resize={SIZED} gl={{ alpha: true }} camera={{ fov: 30, position: [0, 1, 3] }}>
+      <ambientLight intensity={1.15} />
+      <directionalLight position={[3, 5, 6]} intensity={1.3} />
+      <directionalLight position={[2, 4, -6]} intensity={1.1} />
+      <Shooter things={things} onShot={onShot} />
     </Canvas>
   );
 }

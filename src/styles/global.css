@@ -4932,17 +4932,28 @@ button.wyr-side:focus-visible {
   margin: 0;
 }
 
-.wobble-pick {
-  display: flex;
+/*
+ * The Wobble Pass (games/wobble/PassUI.tsx). The first screen: the wobbler with the way to its
+ * wardrobe, and beside it the pass and the three missions.
+ */
+.wobble-home {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: clamp(8px, 2cqw, 22px);
+  width: min(100%, 780px);
 }
 
-.wobble-pick-me {
-  width: clamp(110px, 20cqh, 190px);
-  height: clamp(120px, 24cqh, 220px);
+.wobble-me {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.wobble-me-view {
+  width: clamp(104px, 30cqh, 200px);
+  height: clamp(124px, 38cqh, 250px);
 }
 
 .wobble-preview {
@@ -4950,11 +4961,12 @@ button.wyr-side:focus-visible {
   height: 100% !important;
 }
 
-.wobble-pick-rows {
+.wobble-side {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  gap: clamp(4px, 1.2cqh, 10px);
+  min-width: 0;
+  text-align: left;
 }
 
 .wobble-label {
@@ -4962,40 +4974,554 @@ button.wyr-side:focus-visible {
   font-size: 0.95rem;
 }
 
-.wobble-swatches,
-.wobble-hats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-width: 300px;
+.wobble-star {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  fill: var(--sun);
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
 }
 
-.wobble-swatches button {
-  width: 34px;
-  height: 34px;
-  padding: 0;
+.wobble-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-display);
+  white-space: nowrap;
+}
+
+.wobble-bar {
+  display: block;
+  height: 13px;
+  overflow: hidden;
+  background: #fff;
   border: 3px solid var(--ink);
-  border-radius: 50%;
+  border-radius: 999px;
+}
+
+.wobble-bar i {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+}
+
+.wobble-passcard {
+  display: grid;
+  gap: 5px;
+  padding: 8px 14px 9px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 4px 0 var(--ink);
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
   cursor: pointer;
 }
 
-.wobble-swatches button.is-on {
-  outline: 4px solid #fff;
-  box-shadow: 0 0 0 7px var(--ink);
+.wobble-passcard-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.wobble-hats button {
-  padding: 2px 10px;
+.wobble-passcard-top b {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+}
+
+.wobble-passcard-top .wobble-stars {
+  margin-left: auto;
+  font-size: 1.1rem;
+}
+
+.wobble-passcard-next {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+/* the picture of a thing to wear (taken of the game's own shapes: Scene.tsx, OutfitBooth) */
+.wobble-thing {
+  display: block;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  background: var(--sky-soft);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+}
+
+.wobble-thing img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wobble-thing.is-none {
+  background: #fff;
+  border-style: dashed !important;
+  border-radius: 50%;
+}
+
+.wobble-thing.is-colour {
+  border-radius: 50%;
+}
+
+.wobble-missions {
+  display: grid;
+  gap: 4px;
+}
+
+.wobble-mission {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(40px, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wobble-mission-text {
+  overflow: hidden;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wobble-mission-n {
+  min-width: 2.7em;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+/* what a game brought: its stars, the missions it finished, what the pass opened */
+.wobble-earned {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+}
+
+.wobble-earned-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 8px;
+  padding: 1px 14px;
+  background: var(--sun);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+.wobble-earned-mission {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 8px;
+  border-left: 3px solid var(--ink);
+}
+
+.wobble-earned-mission .btn-icon {
+  margin-right: 3px;
+}
+
+.wobble-new {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.wobble-new button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 12px 1px 3px;
   background: #fff;
   border: 3px solid var(--ink);
-  border-radius: var(--wobble-soft);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 var(--ink);
+  font: inherit;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+  animation: wobble-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.wobble-new button.is-on {
+  background: var(--mint);
+}
+
+.wobble-new .wobble-thing {
+  width: 34px;
+  height: 34px;
+  background: none;
+  border: 0;
+}
+
+/* the wardrobe and the pass: a bar across the top (back, the name, the stars) and the rest under it */
+.wobble-menu.is-panel {
+  justify-content: flex-start;
+}
+
+.wobble-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 900px);
+  /* (the full screen button is in the corner) */
+  padding-right: 44px;
+}
+
+.wobble-top-note {
+  font-size: 0.95rem;
+}
+
+.wobble-top .wobble-stars {
+  margin-left: auto;
+  padding: 1px 12px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  font-size: 1.1rem;
+}
+
+.wobble-menu.is-panel .wobble-home {
+  align-items: start;
+  width: min(100%, 900px);
+}
+
+.wobble-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.wobble-tabs button {
+  flex: 1;
+  padding: 3px 8px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 14px 14px 5px 5px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.wobble-tabs button.is-on {
+  background: var(--sun);
+}
+
+.wobble-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  align-content: start;
+  gap: 6px;
+}
+
+.wobble-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 4px 3px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
   font: inherit;
   color: var(--ink);
   cursor: pointer;
 }
 
-.wobble-hats button.is-on {
+.wobble-tile .wobble-thing {
+  width: 52px;
+  height: 52px;
+  background: none;
+  border: 0;
+}
+
+.wobble-tile .wobble-thing.is-none,
+.wobble-tile .wobble-thing.is-colour {
+  width: 40px;
+  height: 40px;
+  margin: 6px;
+  border: 3px solid var(--ink);
+}
+
+.wobble-tile-name {
+  font-weight: 800;
+  font-size: 0.8rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.wobble-tile.is-on {
   background: var(--sun);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.wobble-tile.is-locked {
+  background: #ece8f1;
+}
+
+.wobble-tile.is-locked .wobble-thing img,
+.wobble-level.is-locked .wobble-thing img {
+  filter: grayscale(1) opacity(0.55);
+}
+
+.wobble-tile-lock {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 800;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.wobble-tile-lock .btn-icon,
+.wobble-level-state .btn-icon {
+  width: 1em;
+  height: 1em;
+  margin-right: 2px;
+}
+
+.wobble-tile.is-no,
+.wobble-answer.is-wrong {
+  animation: wobble-no 0.4s;
+}
+
+@keyframes wobble-no {
+  25% {
+    translate: -5px 0;
+  }
+
+  75% {
+    translate: 5px 0;
+  }
+}
+
+/* what the wobbler has on, in a sentence to read and to hear */
+.wobble-say {
+  display: flex;
+  align-items: center;
+  padding: 4px 14px;
+  background: var(--sky-soft);
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble-soft);
+  font: inherit;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* the levels of the pass: seven across, three rows, all on the screen at once */
+.wobble-track {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(4px, 1.4cqh, 10px) 6px;
+  width: min(100%, 900px);
+}
+
+.wobble-level {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 3px 2px;
+  background: #ece8f1;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.wobble-level .wobble-thing {
+  width: clamp(34px, 12cqh, 70px);
+  height: clamp(34px, 12cqh, 70px);
+  background: none;
+  border: 0;
+}
+
+.wobble-level-no {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  min-width: 24px;
+  padding: 0 5px;
+  background: var(--ink);
+  border-radius: 12px 4px 10px 4px;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  color: #fff;
+}
+
+.wobble-level.is-had {
+  background: #d6f5ea;
+}
+
+.wobble-level.is-next {
+  background: var(--sun);
+  box-shadow: 0 4px 0 var(--ink);
+}
+
+.wobble-level-state {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.3em;
+  font-size: 0.75rem;
+}
+
+.wobble-level.is-had .wobble-level-state {
+  color: #12805f;
+}
+
+.wobble-level.is-locked .wobble-level-state {
+  color: var(--muted);
+}
+
+/* the word bonus after a round: the thing to name, and three answers */
+.wobble-menu.is-bonus {
+  gap: clamp(6px, 2cqh, 14px);
+}
+
+.wobble-bonus-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.15rem;
+}
+
+.wobble-bonus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 4cqw, 44px);
+}
+
+.wobble-bonus-show {
+  display: grid;
+  place-items: center;
+  width: clamp(110px, 36cqh, 220px);
+  height: clamp(120px, 40cqh, 240px);
+}
+
+.wobble-bonus-show .pack-art {
+  width: clamp(96px, 30cqh, 180px);
+  height: clamp(96px, 30cqh, 180px);
+  border-width: 4px;
+  border-radius: 28px;
+  box-shadow: 0 6px 0 var(--ink);
+}
+
+.wobble-hear {
+  display: grid;
+  place-items: center;
+  width: clamp(90px, 28cqh, 150px);
+  aspect-ratio: 1;
+  background: var(--sky);
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 6px 0 var(--ink);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.wobble-hear .btn-icon {
+  width: 56%;
+  height: 56%;
+  margin: 0;
+}
+
+.wobble-answers {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 2.2cqh, 14px);
+  min-width: min(44cqw, 300px);
+}
+
+.wobble-answers.is-pictures {
+  flex-direction: row;
+  min-width: 0;
+}
+
+.wobble-answer {
+  padding: clamp(5px, 1.8cqh, 12px) 24px;
+  background: #fff;
+  border: 4px solid var(--ink);
+  border-radius: var(--wobble-soft);
+  box-shadow: 0 5px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 3.2cqw, 1.7rem);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.wobble-answers.is-pictures .wobble-answer {
+  padding: 6px;
+  border-radius: 24px;
+}
+
+.wobble-answer .pack-art {
+  width: clamp(64px, 24cqh, 130px);
+  height: clamp(64px, 24cqh, 130px);
+  border: 0;
+  border-radius: 16px;
+}
+
+.wobble-answer:disabled {
+  color: var(--ink);
+  cursor: default;
+}
+
+.wobble-answer.is-right {
+  background: var(--mint);
+}
+
+.wobble-answer.is-wrong {
+  background: var(--coral);
+}
+
+.wobble-bonus-say {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 1.5em;
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 3cqw, 1.6rem);
+}
+
+.wobble-bonus-say.is-waiting {
+  visibility: hidden;
+}
+
+/* (out of sight: where the pictures of the things are taken) */
+.wobble-booth {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 128px !important;
+  height: 128px !important;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .wobble-play {
@@ -5191,18 +5717,140 @@ button.wyr-side:focus-visible {
     font-size: 0.85rem;
   }
 
-  .wobble-pick {
+  .wobble-menu.is-end .wobble-how {
+    display: none;
+  }
+
+  .wobble-menu .btn-small {
+    padding: 3px 12px;
+    font-size: 0.85rem;
+  }
+
+  .wobble-home {
     gap: 10px;
   }
 
-  .wobble-pick-me {
+  .wobble-me-view {
     width: 92px;
-    height: 104px;
+    height: 112px;
   }
 
-  .wobble-swatches button {
+  .wobble-side {
+    gap: 4px;
+  }
+
+  .wobble-label {
+    font-size: 0.8rem;
+    line-height: 1;
+  }
+
+  .wobble-bar {
+    height: 10px;
+    border-width: 2px;
+  }
+
+  .wobble-passcard {
+    gap: 3px;
+    padding: 3px 12px 4px;
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .wobble-passcard-top b {
+    font-size: 1rem;
+  }
+
+  .wobble-passcard-next {
+    font-size: 0.85rem;
+  }
+
+  .wobble-thing {
+    width: 30px;
+    height: 30px;
+    border-width: 2px;
+    border-radius: 10px;
+  }
+
+  .wobble-missions {
+    gap: 3px;
+  }
+
+  .wobble-mission {
+    padding: 0 10px;
+    border-width: 2px;
+    font-size: 0.85rem;
+  }
+
+  .wobble-earned-line,
+  .wobble-new {
+    font-size: 0.85rem;
+  }
+
+  .wobble-new .wobble-thing {
+    width: 26px;
+    height: 26px;
+  }
+
+  .wobble-top h2 {
+    font-size: 1.1rem;
+  }
+
+  .wobble-tabs button {
+    padding: 0 8px;
+    font-size: 0.9rem;
+  }
+
+  .wobble-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+    gap: 4px;
+  }
+
+  .wobble-tile {
+    padding: 2px;
+    border-width: 2px;
+    border-radius: 11px;
+  }
+
+  .wobble-tile .wobble-thing {
+    width: 36px;
+    height: 36px;
+  }
+
+  .wobble-tile .wobble-thing.is-none,
+  .wobble-tile .wobble-thing.is-colour {
     width: 28px;
     height: 28px;
+    margin: 4px;
+    border-width: 2px;
+  }
+
+  .wobble-tile-name {
+    font-size: 0.68rem;
+  }
+
+  .wobble-tile-lock {
+    font-size: 0.6rem;
+  }
+
+  .wobble-say {
+    padding: 1px 12px;
+    font-size: 0.8rem;
+  }
+
+  .wobble-level {
+    padding: 1px 2px;
+    border-width: 2px;
+  }
+
+  .wobble-level .wobble-tile-name {
+    font-size: 0.66rem;
+  }
+
+  .wobble-level-state {
+    font-size: 0.66rem;
+  }
+
+  .wobble-bonus-head {
+    font-size: 0.95rem;
   }
 
   .wobble-play {

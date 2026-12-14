@@ -61,9 +61,10 @@ npm run build    # confere os tipos e gera o site
 - **Wobble Run** (`/wobble-run`, `pages/WobbleRun.tsx`): corrida de obstáculos em 3D,
   eliminatória, contra robôs. O mundo e as regras estão em `src/games/wobble/sim.ts` (física
   própria, sem biblioteca), os mapas em `levels.ts` (oito, um sorteado por rodada: `POOLS`), os robôs em
-  `bots.ts` e o desenho em `Scene.tsx`. No `npm run dev`, `?round=2&map=tiles` começa naquela
-  rodada com aquele mapa. Leia a seção
-  dele no `TASKS.md` antes de mexer.
+  `bots.ts` e o desenho em `Scene.tsx`. O passe de roupas (estrelas, níveis, missões e a palavra
+  depois de cada rodada) está em `pass.ts`, as roupas em 3D em `Outfit.tsx` e as telas em
+  `PassUI.tsx`. No `npm run dev`, `?round=2&map=tiles` começa naquela rodada com aquele mapa e
+  `?stars=60` abre com essas estrelas. Leia a seção dele no `TASKS.md` antes de mexer.
 - `src/characters/<personagem>/` — monster, dragon, princess, superhero, fairy:
   - `config.ts`: linhas da folha (categorias), opções, cores e a frase em inglês.
   - `parts.tsx`: desenhos 2D em SVG, cada peça numa caixa 512×512. As do monstro são

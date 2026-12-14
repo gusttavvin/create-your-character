@@ -252,6 +252,8 @@ grant execute on function public.join_class(text) to authenticated;
 -- You Rather questions and the wheel's class list are kept in her account, one row for each
 -- kind, whatever computer she is at (they were kept in the browser alone: src/lib/cloud.ts).
 -- Hers alone: nobody else reads or writes them.
+-- (A player's Wobble Pass is kept here too, as the kind 'wobble-pass' of that player's own rows:
+-- src/games/wobble/pass.ts.)
 create table if not exists public.teacher_content (
   owner       uuid not null references auth.users(id) on delete cascade,
   kind        text not null,

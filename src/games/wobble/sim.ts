@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { botThink } from './bots';
 import type { Built } from './levels';
+import type { Wear } from './pass';
 
 /**
  * Wobble Run's little world: the runners, the things they run on and the things that knock
@@ -62,7 +63,8 @@ export interface Entrant {
   id: number;
   name: string;
   color: string;
-  hat: number;
+  /** What it has on (pass.ts). */
+  wear: Wear;
   isPlayer: boolean;
   /** 0..1: how often a bot does the right thing. */
   skill: number;
